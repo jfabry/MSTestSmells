@@ -23,10 +23,10 @@ add or change a smell, a fix or a CLI option.
 |---|---|---|
 | `TestSmells/TestSmells` | netstandard2.0 | **Analyzers.** Roslyn 4.7, `EnforceExtendedAnalyzerRules=true`. |
 | `TestSmells/TestSmells.CodeFixes` | netstandard2.0 | **Code fix providers.** References the analyzer project (uses each analyzer's `DiagnosticId`). `RootNamespace` is `TestSmells`. |
-| `TestSmells/TestSmells.Test` | netcoreapp3.1 | MSTest 3.1.1 + `Microsoft.CodeAnalysis.*.Testing.MSTest`. |
+| `TestSmells/TestSmells.Test` | net10.0 | MSTest 3.1.1 + `Microsoft.CodeAnalysis.*.Testing.MSTest`. |
 | `TestSmells/TestSmells.Package` | netstandard2.0 | Packs both DLLs into `analyzers/dotnet/cs` (`GeneratePackageOnBuild`, id `TestSmells`, v1.0.1.0). |
 | `TestSmells/TestSmells.Vsix` | net472 | VSIX wrapper; needs Visual Studio + VSSDK to build. |
-| `TestSmells.Console` | net7.0 | CLI (`CommandLineParser`, `Microsoft.Build.Locator`, `Workspaces.MSBuild`). References analyzer project only. |
+| `TestSmells.Console` | net10.0 | CLI (`CommandLineParser`, `Microsoft.Build.Locator`, `Workspaces.MSBuild`). References analyzer project only. |
 
 ### Analyzer project (`TestSmells/TestSmells`)
 
@@ -54,8 +54,9 @@ add or change a smell, a fix or a CLI option.
   `UnknownTest` (`CustomAssertions`). It is process-global mutable state — don't rely on it from the analyzers' tests.
 - `_Replace/` — **template** for a new smell (`ReplaceAnalyzer`, `Resources`; its registration is commented out and the
   body throws `NotImplementedException`). Copy it when adding a smell; don't register it.
-- `AnalyzerReleases.Unshipped.md` — release-tracking file. It currently lacks `RedundantAssertion` and `ObviousFail`
-  (and lists `GeneralFixture` etc.); update it when adding rules.
+- There are deliberately **no `AnalyzerReleases.Shipped.md` / `AnalyzerReleases.Unshipped.md`** files (release tracking was removed; they were
+  already out of date), and the resulting `RS2008` ("enable analyzer release tracking") warning is suppressed via `<NoWarn>` in `TestSmells.csproj`.
+  To bring release tracking back, restore the two files and remove that `NoWarn`.
 
 ### Smells and diagnostic IDs
 
@@ -76,7 +77,7 @@ ObviousFail (replace with `Assert.Fail()`), RedundantAssertion (remove). Pattern
 EagerTest locates things via `Diagnostic.AdditionalLocations` (index 0 = test method, rest = assertion invocations).
 `_Replace/DefaultCodeFixProvider.cs` is the template and is incomplete on purpose.
 
-The CodeFixes csproj has a stale `WindowsBase` `HintPath` (`..\..\..\..\Program Files (x86)\...`) — harmless on this machine, but don't "fix" things by copying it.
+The AssertionRoulette fix is the one fix tied to the Visual Studio host: after applying it, it selects the inserted `"message"` text in the active editor through `EnvDTE`/`Microsoft.VisualStudio.Shell` (hence those two package references — don't remove them). The DTE lookup is wrapped in a try/catch so the selection step is skipped when it fails (behaviour outside Visual Studio, e.g. in the CLI or tests, is not specifically verified).
 
 ### Console tool (`TestSmells.Console`)
 
@@ -89,33 +90,37 @@ CSV rows are tab-separated (`DiagnosticCSVFormatter`, `Printer`). Options (`Cons
 `-i/--ignore_default_config`. Config JSON: free-form keys feed `SettingSingleton`; a `"severity"` object maps
 smell ID → `error|warning|suggestion|silent`.
 
-`TestSmells.Console/Properties/launchSettings.json` contains profiles pointing at the original author's machine
-(`C:\Repos\TestSmellsMemoria`, `C:\Users\frano\...`); edit paths before using them.
+The console project uses Roslyn **5.9** (`Microsoft.CodeAnalysis`, `Workspaces.MSBuild`), newer than the **4.7** the analyzers compile
+against — intentional: analyzers must keep targeting the oldest host they support, while the CLI needs a Roslyn that can load
+projects from the installed .NET 10 SDK. It also carries an explicit `Microsoft.Build.Framework` reference with
+`ExcludeAssets="runtime" PrivateAssets="all"`; `Microsoft.Build.Locator` fails the build (`MSBL001`) without it. Don't remove it.
+
+`TestSmells.Console/Properties/launchSettings.json` has two portable profiles (the old author-specific ones were removed):
+`Help Message` (first, so a plain `dotnet run` just prints help) and `Analyze this solution` (`-s TestSmells.sln`,
+`workingDirectory: ".."`, results printed to the console). `dotnet run` ignores `workingDirectory` (and doesn't expand
+`$(SolutionDir)`), so the second profile works with `dotnet run --launch-profile "Analyze this solution"` only when invoked from the
+repo root; it relies on `workingDirectory` in Visual Studio (not tested here). In general, `dotnet run` with no arguments applies the first
+`Project` profile — pass `--no-launch-profile` or explicit args after `--` to avoid that.
 `CountTests` / `Program.TestSmellAnalyzers()` must be kept in step with the analyzers if a new standalone analyzer is added.
 
 ## Build & test
 
-Needs the .NET SDK (any recent SDK builds it; this machine has SDK 10.x only). The VSIX project needs Visual Studio.
+Requires the **.NET 10 SDK** (the test and console projects target `net10.0`). The analyzer, code-fix and package
+projects stay on `netstandard2.0` and the VSIX on `net472` — those must not be retargeted, because Visual Studio/Roslyn
+loads analyzers into its own process. The VSIX project needs Visual Studio.
 
 ```bash
 dotnet build TestSmells/TestSmells.Test/TestSmells.Test.csproj     # analyzers + code fixes + tests (verified: 0 errors)
 dotnet build TestSmells.Console/TestSmells.Console.csproj          # CLI (verified: 0 errors)
-dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj     # see runtime note below
+dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj     # full suite: 287 tests, ~30 s
 dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj --filter "FullyQualifiedName~EagerTest"
 dotnet run --project TestSmells.Console -- -s <path\to\solution.sln> -o out.csv -m methods.csv
 ```
 
-**Runtime gotcha:** the test project targets `netcoreapp3.1`, and only newer runtimes are installed here, so
-`dotnet test` fails to start unless you roll forward:
-
-```bash
-DOTNET_ROLL_FORWARD=Major dotnet test TestSmells/TestSmells.Test/TestSmells.Test.csproj
-```
-
-With that, the full suite (287 tests) passed in ~33 s. Build emits ~40 harmless `MSB3277`/netcoreapp3.1 warnings. The
-tests download the `Net70` reference assemblies and `MSTest.TestFramework 3.1.1` via NuGet on first run
-(see `TestSmellReferenceAssembly.cs`), so they need network access initially. `NuGet.Config` only adds the
-`dotnet-tools` feed (the default nuget.org source still applies).
+The tests download the `Microsoft.NETCore.App.Ref` 10.0.0 reference pack (a custom `ReferenceAssemblies` in `TestSmellReferenceAssembly.cs`, because the testing package 1.1.2 only has `Net90` and older built in) and `MSTest.TestFramework 3.1.1` via NuGet on first run
+(see `TestSmellReferenceAssembly.cs`), so they need network access initially; these are the *compilation targets for the
+corpus code*, independent of the test project's own TFM. `NuGet.Config` only adds the `dotnet-tools` feed (the default
+nuget.org source still applies).
 
 ## Test architecture (`TestSmells.Test`)
 
@@ -130,16 +135,16 @@ tests download the `Net70` reference assemblies and `MSTest.TestFramework 3.1.1`
   Fixed-code expectations use a sibling `FooFixed.cs`.
 - Typical analyzer test: `VerifyCS = CSharpAnalyzerVerifier<AnalyzerCompendium>`; build a `VerifyCS.Test` with
   `TestCode`, `ExpectedDiagnostics` (`VerifyCS.Diagnostic("EagerTest").WithSpan(...).WithArguments(...)` — extra `WithSpan` calls
-  are the diagnostic's additional locations), `ReferenceAssemblies = TestSmellReferenceAssembly.Assemblies()` (Net70 + MSTest
+  are the diagnostic's additional locations), `ReferenceAssemblies = TestSmellReferenceAssembly.Assemblies()` (net10.0 ref pack + MSTest
   3.1.1), then `test.TestState.AnalyzerConfigFiles.Add(TestOptions.EnableSingleDiagnosticForCompendium("<Smell>"))` so
   only the smell under test is on (all other Compendium IDs set to `none`).
-  When you add a smell, add it to `TestOptions.EnableSingleDiagnosticForCompendium`. (`EagerTest` is currently *not* in that
-  list, so it stays enabled in every other smell's tests.)
+  When you add a smell, add it to `TestOptions.EnableSingleDiagnosticForCompendium` — any Compendium smell missing from that list
+  stays enabled (default warning) in every other smell's tests. `GeneralFixture` is intentionally absent (standalone analyzer).
   Line/column spans in expectations are tied to corpus file layout — editing a corpus file shifts them.
 - Code-fix tests use `CSharpCodeFixVerifier<Analyzer, CodeFixProvider>` and `FixedCode`.
 - `Verifiers/` contains the stock Roslyn analyzer-template verifier boilerplate (C# and VB variants; the VB ones are unused).
-- `TestSmells.Test.csproj` and `.editorconfig` contain stale absolute paths to `C:\Repos\TestSmellsMemoria\...`; they are harmless but not portable.
-  `TestSmells.Test/.editorconfig` silences `UnknownTest` for the test project itself.
+- `TestSmells.Test/.editorconfig` silences `UnknownTest` for the test project itself. It is picked up automatically (no csproj entry needed); this only
+  shows up in the console tool's output (`UnknownTest` hits on this solution are counted as "hidden"), not in the unit tests.
 
 ## Adding a new smell (checklist)
 
@@ -147,10 +152,9 @@ tests download the `Net70` reference assemblies and `MSTest.TestFramework 3.1.1`
    and the `<Compile Update>`/`<EmbeddedResource Update>` entries in `TestSmells.csproj`).
 2. Expose `internal static DiagnosticDescriptor Rule` and the registration/analysis method; add the rule to `ListOfDiagnostics()` and register it in
    `AnalyzerCompendium` inside the test-method symbol-start action.
-3. Add the diagnostic ID to `AnalyzerReleases.Unshipped.md`.
-4. Optional fix: add `<Smell>/…CodeFixProvider.cs` + `CodeFixResources.resx` in `TestSmells.CodeFixes` (and csproj entries).
-5. Tests: `TestSmells.Test/<Smell>/…UnitTests.cs`, `Corpus/`, csproj `Remove` entries, and `TestOptions.EnableSingleDiagnosticForCompendium`.
-6. Update `README.md` tables.
+3. Optional fix: add `<Smell>/…CodeFixProvider.cs` + `CodeFixResources.resx` in `TestSmells.CodeFixes` (and csproj entries).
+4. Tests: `TestSmells.Test/<Smell>/…UnitTests.cs`, `Corpus/`, csproj `Remove` entries, and `TestOptions.EnableSingleDiagnosticForCompendium`.
+5. Update `README.md` tables.
 
 ## Conventions & gotchas
 

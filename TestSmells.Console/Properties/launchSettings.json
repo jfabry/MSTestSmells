@@ -1,32 +1,13 @@
 {
   "profiles": {
-    "WSL": {
-      "commandName": "WSL2",
-      "distributionName": ""
-    },
-    "Analyze TestProject": {
-      "commandName": "Project",
-      "commandLineArgs": "-s C:\\Users\\frano\\source\\repos\\TestProject1\\TestProject1.sln\r\n-o Analisis.csv\r\n-m Methods.csv"
-    },
-    "Analyze TestSmells": {
-      "commandName": "Project",
-      "commandLineArgs": "-s C:\\Repos\\TestSmellsMemoria\\TestSmells.sln\r\n-o Analisis.csv\r\n-m Methods.csv"
-    },
-    "Analyze Testsmells with Config": {
-      "commandName": "Project",
-      "commandLineArgs": "-s C:\\Repos\\TestSmellsMemoria\\TestSmells.sln\r\n-o Analisis.csv\r\n-m Methods.csv\r\n-c config.json\r\n-i"
-    },
-    "Analyze TestProject with Config": {
-      "commandName": "Project",
-      "commandLineArgs": "-s C:\\Users\\frano\\source\\repos\\TestProject1\\TestProject1.sln\r\n-o Analisis.csv\r\n-m Methods.csv\r\n-c config.json\r\n"
-    },
     "Help Message": {
       "commandName": "Project",
-      "commandLineArgs": "--help\r\n"
+      "commandLineArgs": "--help"
     },
-    "TestProject Method List": {
+    "Analyze this solution": {
       "commandName": "Project",
-      "commandLineArgs": "-s C:\\Repos\\TestSmellsMemoria\\TestSmells.sln\r\n-o Analisis.csv\r\n-l MethodsList.csv"
+      "commandLineArgs": "-s TestSmells.sln",
+      "workingDirectory": ".."
     }
   }
 }
