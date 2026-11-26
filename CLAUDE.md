@@ -23,7 +23,7 @@ add or change a smell, a fix or a CLI option.
 |---|---|---|
 | `TestSmells/TestSmells` | netstandard2.0 | **Analyzers.** Roslyn 4.7, `EnforceExtendedAnalyzerRules=true`. |
 | `TestSmells/TestSmells.CodeFixes` | netstandard2.0 | **Code fix providers.** References the analyzer project (uses each analyzer's `DiagnosticId`). `RootNamespace` is `TestSmells`. |
-| `TestSmells/TestSmells.Test` | net10.0 | MSTest 3.1.1 + `Microsoft.CodeAnalysis.*.Testing.MSTest`. |
+| `TestSmells/TestSmells.Test` | net10.0 | MSTest 3.1.1 + `Microsoft.CodeAnalysis.CSharp.{Analyzer,CodeFix}.Testing` 1.1.4 (the `.MSTest` variants are deprecated). |
 | `TestSmells/TestSmells.Package` | netstandard2.0 | Packs both DLLs into `analyzers/dotnet/cs` (`GeneratePackageOnBuild`, id `TestSmells`, v1.0.1.0). |
 | `TestSmells/TestSmells.Vsix` | net472 | VSIX wrapper; needs Visual Studio + VSSDK to build. |
 | `TestSmells.Console` | net10.0 | CLI (`CommandLineParser`, `Microsoft.Build.Locator`, `Workspaces.MSBuild`). References analyzer project only. |
@@ -120,8 +120,8 @@ dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj --filter "FullyQu
 dotnet run --project TestSmells.Console -- -s <path\to\solution.sln> -o out.csv -m methods.csv
 ```
 
-The tests download the `Microsoft.NETCore.App.Ref` 10.0.0 reference pack (a custom `ReferenceAssemblies` in `TestSmellReferenceAssembly.cs`, because the testing package 1.1.2 only has `Net90` and older built in) and `MSTest.TestFramework 3.1.1` via NuGet on first run
-(see `TestSmellReferenceAssembly.cs`), so they need network access initially; these are the *compilation targets for the
+The tests download the .NET 10 reference pack (`ReferenceAssemblies.Net.Net100` from the testing package) and `MSTest.TestFramework 3.1.1`
+via NuGet on first run (see `TestSmellReferenceAssembly.cs`), so they need network access initially; these are the *compilation targets for the
 corpus code*, independent of the test project's own TFM. `NuGet.Config` only adds the `dotnet-tools` feed (the default
 nuget.org source still applies).
 
@@ -145,7 +145,9 @@ nuget.org source still applies).
   stays enabled (default warning) in every other smell's tests. `GeneralFixture` is intentionally absent (standalone analyzer).
   Line/column spans in expectations are tied to corpus file layout — editing a corpus file shifts them.
 - Code-fix tests use `CSharpCodeFixVerifier<Analyzer, CodeFixProvider>` and `FixedCode`.
-- `Verifiers/` contains the stock Roslyn analyzer-template verifier boilerplate (C# and VB variants; the VB ones are unused).
+- `Verifiers/` contains the C# analyzer and code-fix verifier wrappers (stock Roslyn analyzer-template boilerplate). They use the framework's
+  `DefaultVerifier`, which needs no MSTest-specific package; a failing expectation throws `InvalidOperationException`, which MSTest reports as a failed test.
+  The unused VB and code-refactoring variants were removed.
 - `TestSmells.Test/.editorconfig` silences `UnknownTest` for the test project itself. It is picked up automatically (no csproj entry needed); this only
   shows up in the console tool's output (`UnknownTest` hits on this solution are counted as "hidden"), not in the unit tests.
 
