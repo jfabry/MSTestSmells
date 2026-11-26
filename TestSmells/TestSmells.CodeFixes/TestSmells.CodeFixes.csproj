@@ -5,6 +5,12 @@
     <RootNamespace>TestSmells</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <!-- _Replace holds the template for new code fixes: kept in the repo, but not compiled into the shipped assembly. -->
+    <Compile Remove="_Replace\**" />
+    <EmbeddedResource Remove="_Replace\**" />
+    <None Include="_Replace\**" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.7.0" />
     <PackageReference Include="envdte" Version="17.7.37355" />
     <PackageReference Include="Microsoft.VisualStudio.Shell.15.0" Version="17.7.37355" />
@@ -43,7 +49,6 @@
       <DesignTime>True</DesignTime>
       <AutoGen>True</AutoGen>
     </Compile>
-    <Compile Update="_Replace\CodeFixResources.Designer.cs" DesignTime="True" AutoGen="True" DependentUpon="CodeFixResources.resx" />
     <Compile Update="EmptyTest\CodeFixResources.Designer.cs">
       <DependentUpon>CodeFixResources.resx</DependentUpon>
       <DesignTime>True</DesignTime>
@@ -73,7 +78,6 @@
       <LastGenOutput>CodeFixResources.Designer.cs</LastGenOutput>
       <Generator>ResXFileCodeGenerator</Generator>
     </EmbeddedResource>
-    <EmbeddedResource Update="_Replace\CodeFixResources.resx" Generator="ResXFileCodeGenerator" LastGenOutput="CodeFixResources.Designer.cs" />
     <EmbeddedResource Update="EmptyTest\CodeFixResources.resx">
       <LastGenOutput>CodeFixResources.Designer.cs</LastGenOutput>
       <Generator>ResXFileCodeGenerator</Generator>

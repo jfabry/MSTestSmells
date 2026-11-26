@@ -52,8 +52,9 @@ add or change a smell, a fix or a CLI option.
   (`SetSettings(dict, hardOverride)`); `GetSettings(options, key)` falls back to `.editorconfig`
   (`AnalyzerConfigOptions`) unless `hardOverride` is set. Used by `MysteryGuest` (`IgnoredFiles`) and
   `UnknownTest` (`CustomAssertions`). It is process-global mutable state — don't rely on it from the analyzers' tests.
-- `_Replace/` — **template** for a new smell (`ReplaceAnalyzer`, `Resources`; its registration is commented out and the
-  body throws `NotImplementedException`). Copy it when adding a smell; don't register it.
+- `_Replace/` — **template** for a new smell (`ReplaceAnalyzer`, `Resources`; its body throws `NotImplementedException`). It is kept in the repo
+  but **excluded from compilation** (`<Compile Remove>`/`<EmbeddedResource Remove>` in the csproj), so it isn't shipped. Copy it into
+  `Compendium/<Smell>/` when adding a smell (it compiles once it lives outside `_Replace`); don't register it.
 - There are deliberately **no `AnalyzerReleases.Shipped.md` / `AnalyzerReleases.Unshipped.md`** files (release tracking was removed; they were
   already out of date), and the resulting `RS2008` ("enable analyzer release tracking") warning is suppressed via `<NoWarn>` in `TestSmells.csproj`.
   To bring release tracking back, restore the two files and remove that `NoWarn`.
@@ -75,7 +76,7 @@ ObviousFail (replace with `Assert.Fail()`), RedundantAssertion (remove). Pattern
 `FixableDiagnosticIds`, `BatchFixer`, and a `CodeFixResources.resx` holding `CodeFixTitle`. Namespaces are
 `TestSmells.<Smell>` (not `TestSmells.CodeFixes.*`); the analyzer is imported via `TestSmells.Compendium.<Smell>`.
 EagerTest locates things via `Diagnostic.AdditionalLocations` (index 0 = test method, rest = assertion invocations).
-`_Replace/DefaultCodeFixProvider.cs` is the template and is incomplete on purpose.
+`_Replace/DefaultCodeFixProvider.cs` is the template and is incomplete on purpose (also excluded from compilation, like the analyzer template).
 
 The AssertionRoulette fix is the one fix tied to the Visual Studio host: after applying it, it selects the inserted `"message"` text in the active editor through `EnvDTE`/`Microsoft.VisualStudio.Shell` (hence those two package references — don't remove them). The DTE lookup is wrapped in a try/catch so the selection step is skipped when it fails (behaviour outside Visual Studio, e.g. in the CLI or tests, is not specifically verified).
 
@@ -90,10 +91,12 @@ CSV rows are tab-separated (`DiagnosticCSVFormatter`, `Printer`). Options (`Cons
 `-i/--ignore_default_config`. Config JSON: free-form keys feed `SettingSingleton`; a `"severity"` object maps
 smell ID → `error|warning|suggestion|silent`.
 
-The console project uses Roslyn **5.9** (`Microsoft.CodeAnalysis`, `Workspaces.MSBuild`), newer than the **4.7** the analyzers compile
-against — intentional: analyzers must keep targeting the oldest host they support, while the CLI needs a Roslyn that can load
-projects from the installed .NET 10 SDK. It also carries an explicit `Microsoft.Build.Framework` reference with
-`ExcludeAssets="runtime" PrivateAssets="all"`; `Microsoft.Build.Locator` fails the build (`MSBL001`) without it. Don't remove it.
+The console project uses Roslyn **5.12** (`Microsoft.CodeAnalysis`, `Workspaces.MSBuild` — keep these two on the same version), newer than the
+**4.7** the analyzers compile against — intentional: analyzers must keep targeting the oldest host they support, while the CLI needs a
+Roslyn that can load projects from the installed .NET 10 SDK. It also carries explicit `Microsoft.Build.Framework` and
+`Microsoft.NET.StringTools` references (both `ExcludeAssets="runtime" PrivateAssets="all"`); `Microsoft.Build.Locator` fails the build
+(`MSBL001`) without them, and their version must be at least what `Workspaces.MSBuild` requires (18.7.1 for Roslyn 5.12, otherwise `NU1605`).
+When bumping Roslyn in the console, expect to bump those two with it. Don't remove them.
 
 `TestSmells.Console/Properties/launchSettings.json` has two portable profiles (the old author-specific ones were removed):
 `Help Message` (first, so a plain `dotnet run` just prints help) and `Analyze this solution` (`-s TestSmells.sln`,
