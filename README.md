@@ -7,7 +7,7 @@ The analyzers are built against Roslyn 5.6, so the compiler that runs them must 
 
 | How you use it | Requirement |
 |----------------|-------------|
-| Visual Studio extension (VSIX) | Visual Studio 2026, version 18.7 or newer (64-bit). |
+| Visual Studio extension (VSIX) | Visual Studio 2026, version 18.12 or newer (64-bit). |
 | NuGet package | A .NET SDK whose compiler is Roslyn 5.6 or newer, for example SDK 10.0.301 or later. With an older SDK (such as 10.0.115) the build reports warning `CS9057` and the analyzers are skipped. |
 | Command line tool | The .NET 10 SDK. |
 

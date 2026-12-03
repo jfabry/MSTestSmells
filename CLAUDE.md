@@ -25,7 +25,7 @@ add or change a smell, a fix or a CLI option.
 | `TestSmells/TestSmells.CodeFixes` | netstandard2.0 | **Code fix providers.** References the analyzer project (uses each analyzer's `DiagnosticId`). `RootNamespace` is `TestSmells`. |
 | `TestSmells/TestSmells.Test` | net10.0 | MSTest 3.1.1 + `Microsoft.CodeAnalysis.CSharp.{Analyzer,CodeFix}.Testing` 1.1.4 (the `.MSTest` variants are deprecated). |
 | `TestSmells/TestSmells.Package` | netstandard2.0 | Packs both DLLs into `analyzers/dotnet/cs` (`GeneratePackageOnBuild`, id `TestSmells`, v2.0.0). |
-| `TestSmells/TestSmells.Vsix` | net472 | VSIX wrapper, targets Visual Studio **18.7+** (amd64, `[18.7,19.0)`); built with Visual Studio's MSBuild, not `dotnet build` (see Build & test). |
+| `TestSmells/TestSmells.Vsix` | net472 | VSIX wrapper, targets Visual Studio **18.12+** (amd64, `[18.12,19.0)`); built with Visual Studio's MSBuild, not `dotnet build` (see Build & test). |
 | `TestSmells.Console` | net10.0 | CLI (`CommandLineParser`, `Microsoft.Build.Locator`, `Workspaces.MSBuild`). References analyzer project only. |
 
 ### Analyzer project (`TestSmells/TestSmells`)
@@ -78,11 +78,10 @@ ObviousFail (replace with `Assert.Fail()`), RedundantAssertion (remove). Pattern
 EagerTest locates things via `Diagnostic.AdditionalLocations` (index 0 = test method, rest = assertion invocations).
 `_Replace/DefaultCodeFixProvider.cs` is the template and is incomplete on purpose (also excluded from compilation, like the analyzer template).
 
-The AssertionRoulette fix is the one fix tied to the Visual Studio host: after applying it, it selects the inserted `"message"` text in the active editor through `EnvDTE`/`Microsoft.VisualStudio.Shell` (hence those two package references — don't remove them). They are the **18.11.x (Visual Studio 2026) SDK packages**: the project deliberately requires
-VS 2026 (18.7+) for the in-editor experience. There are no "18.7" versions of these packages — NuGet's 18.x series starts at 18.11 and the assembly version is
-18.0.0.0 across all of them — so 18.11 is the lowest available. The 18.x versions remove the vulnerable transitive dependencies (`MessagePack`,
-`Microsoft.IO.Redist`, `System.Text.Json`) that the 17.7 versions pulled in; the one exception is `MessagePack` 2.5.302, which is why CodeFixes pins
-`MessagePack` 2.5.305 directly. The test project likewise pins `System.Security.Cryptography.Pkcs` 10.0.15 to override a vulnerable
+The AssertionRoulette fix is the one fix tied to the Visual Studio host: after applying it, it selects the inserted `"message"` text in the active editor through `EnvDTE`/`Microsoft.VisualStudio.Shell` (hence those two package references — don't remove them). They are the **18.12.x (Visual Studio 2026) SDK packages** (`envdte`/`Shell.15.0` 18.12.1603): the project deliberately requires
+VS 2026 **18.12+** for the in-editor experience, matching the version it is tested on. The assembly version is 18.0.0.0 across all 18.x packages, and NuGet's 18.x series
+starts at 18.11 (no 18.7 etc.). The 18.12 versions have none of the vulnerable transitive dependencies (`MessagePack`, `Microsoft.IO.Redist`, `System.Text.Json`)
+that the 17.7 versions pulled in (18.11 still dragged in a vulnerable `MessagePack` 2.5.302, so don't go below 18.12 without re-checking). The test project pins `System.Security.Cryptography.Pkcs` 10.0.15 to override a vulnerable
 transitive 9.0.6 from the Roslyn testing packages. `dotnet list TestSmells.sln package --vulnerable --include-transitive` should report nothing. The DTE lookup is wrapped in a try/catch so the selection step is skipped when it fails (behaviour outside Visual Studio, e.g. in the CLI or tests, is not specifically verified).
 
 ### Console tool (`TestSmells.Console`)
@@ -97,9 +96,10 @@ CSV rows are tab-separated (`DiagnosticCSVFormatter`, `Printer`). Options (`Cons
 smell ID → `error|warning|suggestion|silent`.
 
 The console project uses Roslyn **5.12** (`Microsoft.CodeAnalysis`, `Workspaces.MSBuild` — keep these two on the same version), newer than the
-**5.6.0** the analyzers compile against — intentional: analyzers must keep targeting the oldest host they support (5.6.0 is the highest stable Roslyn
-at or below the 5.7 shipped in Visual Studio 18.7; there is no stable 5.7.0 on NuGet), while the CLI needs a Roslyn that can load projects from the
-installed .NET 10 SDK. It also carries explicit `Microsoft.Build.Framework` and
+**5.6.0** the analyzers compile against — intentional: analyzers must keep targeting the oldest compiler they should load in. Current Visual Studio (18.12) ships
+Roslyn 5.12, but raising the analyzers to that would make NuGet users' older .NET SDKs skip them (SDK 10.0.303 = Roslyn 5.6, 10.0.404 = 5.9, 11.0.100 = 5.12), so the
+reference was deliberately kept at 5.6.0 (an earlier VS 18.7 install shipped 5.7; there is no stable 5.7.0 on NuGet). The CLI, in contrast, needs a Roslyn that can
+load projects from the installed .NET SDK. It also carries explicit `Microsoft.Build.Framework` and
 `Microsoft.NET.StringTools` references (both `ExcludeAssets="runtime" PrivateAssets="all"`); `Microsoft.Build.Locator` fails the build
 (`MSBL001`) without them, and their version must be at least what `Workspaces.MSBuild` requires (18.7.1 for Roslyn 5.12, otherwise `NU1605`).
 When bumping Roslyn in the console, expect to bump those two with it. Don't remove them.
@@ -118,23 +118,33 @@ Requires the **.NET 10 SDK** (the test and console projects target `net10.0`). T
 projects stay on `netstandard2.0` and the VSIX on `net472` — those must not be retargeted, because Visual Studio/Roslyn
 loads analyzers into its own process.
 
-**Minimum hosts.** Because the analyzers reference Roslyn 5.6.0, they only load in a compiler at least that new: Visual Studio 18.7+ (Roslyn 5.7) and,
-for NuGet-package users, a .NET SDK whose Roslyn is >= 5.6 (10.0.301 or newer). Verified: SDK 10.0.115 ships Roslyn 5.0.0 and reports `CS9057` ("analyzer references version 5.6.0.0 of the compiler, which is newer
-than the currently running version") and skips the analyzers, while 10.0.301 and 10.0.404 load them. The same minimums are published in the
+**Minimum hosts.** The VSIX installs only into Visual Studio 18.12+ (policy, set via the manifest's install target). Independently, because the analyzers reference
+Roslyn 5.6.0, they only load in a compiler at least that new, so NuGet-package users need a .NET SDK whose Roslyn is >= 5.6 (the 10.0.3xx band or newer). Verified: SDK 10.0.115 ships Roslyn 5.0.0 and reports `CS9057` ("analyzer references version 5.6.0.0 of the compiler, which is newer
+than the currently running version") and skips the analyzers, while 10.0.301 (since uninstalled; 10.0.303 has the same Roslyn 5.6.0) and 10.0.404 load them. The same minimums are published in the
 "Requirements" section of `README.md` (which also ships inside the NuGet package) — update both together if the Roslyn reference changes.
 
-The VSIX needs Visual Studio's MSBuild (the extension-development workload was not needed in testing):
+The VSIX needs Visual Studio's MSBuild:
 
 ```bash
 "C:\Program Files\Microsoft Visual Studio\18\Professional\MSBuild\Current\Bin\amd64\MSBuild.exe" TestSmells/TestSmells.Vsix/TestSmells.Vsix.csproj -restore
 ```
 
-Output: `TestSmells.Vsix/bin/Debug/net472/TestSmells.Vsix.vsix` (~110 KB: the manifest plus `TestSmells.dll` and `TestSmells.CodeFixes.dll` only). Installing/debugging it in
-Visual Studio was not tested.
+Output: `TestSmells.Vsix/bin/Debug/net472/TestSmells.Vsix.vsix` (~110 KB: the manifest plus `TestSmells.dll` and `TestSmells.CodeFixes.dll` only).
+
+Installing it into Visual Studio's **experimental instance** (root suffix `TestSmells`, the one F5 uses; instance id from `vswhere`, e.g. `804ff16d`) from the command line:
+
+```bash
+"C:\Program Files\Microsoft Visual Studio\18\Professional\Common7\IDE\VSIXInstaller.exe" /quiet /rootSuffix:TestSmells /instanceIds:<id> /logFile:<log> TestSmells/TestSmells.Vsix/bin/Debug/net472/TestSmells.Vsix.vsix
+```
+
+Verified (VS 18.12.1): the install succeeds (exit code 0) and the experimental instance gets version 2.0.0. **Prerequisite versions in the manifest are the individual component
+versions, not the VS product version** (e.g. `CoreEditor` was 18.11.x on a VS 18.12.1 install, so `[18.12,)` was rejected with `MissingReferencesException`); the product-version
+constraint belongs in `InstallationTarget`, which is why the prerequisites are `[18.0,)`. Manually verified by the maintainer in the experimental instance (VS 18.12.1): the analyzers report the smell warnings and the Assertion
+Roulette "add message" fix works in the editor. That check is manual — nothing automated covers the in-editor behaviour.
 
 The VSIX is deliberately trimmed to those two DLLs: `IncludeCopyLocalReferencesInVSIXContainer=false` and `IncludeOutputGroupsInVSIX="BuiltProjectOutputGroup"` on the
 project references. Without them it also shipped ~5.8 MB of NuGet dependencies (Humanizer, PolyType, `Shell.Styles` and its localized resources, ...), all of which Visual
-Studio 18.7 already provides and none of which our DLLs reference. If a future change makes the code fixes depend on a library that VS does not provide, it has to be
+Studio already provides and none of which our DLLs reference. If a future change makes the code fixes depend on a library that VS does not provide, it has to be
 added back explicitly.
 
 ```bash
@@ -198,7 +208,7 @@ nuget.org source still applies).
   APIs that need a newer runtime than `netstandard2.0` are not.
 - Release metadata: the NuGet package (`TestSmells.Package.csproj`: version, authors, copyright, repository URL `github.com/jfabry/MSTestSmells`) and the VSIX
   (`source.extension.vsixmanifest`: `Identity Version`) are versioned separately — currently both 2.0.0 — so bump both together. The MIT `LICENSE` file at the repo
-  root backs the package's `PackageLicenseExpression`; keep its copyright line in step with `<Copyright>`. The VSIX `Publisher` is still `FranciscoOrtiz`.
+  root backs the package's `PackageLicenseExpression`; keep its copyright line in step with `<Copyright>`. The VSIX `Publisher` is `Francisco Ortiz, Johan Fabry` (matches the package authors).
 - **The build is warning-free** (`dotnet build` of the test, console and package projects reports 0 warnings; the VSIX build also shows none). Keep it that way. The only
   suppressions are deliberate and commented in the csproj files: `RS2008` (no analyzer release tracking) in `TestSmells.csproj`, `NU1701` (Visual Studio SDK
   packages are .NET Framework assemblies used from netstandard2.0; a project's `NoWarn` for it propagates to the projects that reference it) in `TestSmells.CodeFixes.csproj`,

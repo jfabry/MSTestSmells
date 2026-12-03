@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
   <Metadata>
-    <Identity Id="TestSmells.a0b79202-9507-4a58-bf67-b930ff3179dd" Version="2.0.0" Language="en-US" Publisher="FranciscoOrtiz"/>
+    <Identity Id="TestSmells.a0b79202-9507-4a58-bf67-b930ff3179dd" Version="2.0.0" Language="en-US" Publisher="Francisco Ortiz, Johan Fabry"/>
     <DisplayName>MSTest Smells</DisplayName>
     <Description xml:space="preserve">This is a test smell diagnostic extension for the MSTest framework.</Description>
   </Metadata>
   <Installation>
-    <InstallationTarget Id="Microsoft.VisualStudio.Community" Version="[18.7,19.0)">
+    <InstallationTarget Id="Microsoft.VisualStudio.Community" Version="[18.12,19.0)">
       <ProductArchitecture>amd64</ProductArchitecture>
     </InstallationTarget>
   </Installation>
@@ -20,7 +20,7 @@
     <Asset Type="Microsoft.VisualStudio.Analyzer" d:Source="Project" d:ProjectName="TestSmells.CodeFixes" Path="|TestSmells.CodeFixes|"/>
   </Assets>
   <Prerequisites>
-    <Prerequisite Id="Microsoft.VisualStudio.Component.CoreEditor" Version="[18.7,)" DisplayName="Visual Studio core editor" />
-    <Prerequisite Id="Microsoft.VisualStudio.Component.Roslyn.LanguageServices" Version="[18.7,)" DisplayName="Roslyn Language Services" />
+    <Prerequisite Id="Microsoft.VisualStudio.Component.CoreEditor" Version="[18.0,)" DisplayName="Visual Studio core editor" />
+    <Prerequisite Id="Microsoft.VisualStudio.Component.Roslyn.LanguageServices" Version="[18.0,)" DisplayName="Roslyn Language Services" />
   </Prerequisites>
 </PackageManifest>

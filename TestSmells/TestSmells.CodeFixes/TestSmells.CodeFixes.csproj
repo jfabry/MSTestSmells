@@ -15,10 +15,8 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.6.0" />
-    <PackageReference Include="envdte" Version="18.11.1020" />
-    <PackageReference Include="Microsoft.VisualStudio.Shell.15.0" Version="18.11.1034" />
-    <!-- Direct reference only to override the vulnerable 2.5.302 that Shell.15.0 18.11 depends on (2.5.305 is what 18.12 uses). -->
-    <PackageReference Include="MessagePack" Version="2.5.305" />
+    <PackageReference Include="envdte" Version="18.12.1603" />
+    <PackageReference Include="Microsoft.VisualStudio.Shell.15.0" Version="18.12.1603" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\TestSmells\TestSmells.csproj" />
