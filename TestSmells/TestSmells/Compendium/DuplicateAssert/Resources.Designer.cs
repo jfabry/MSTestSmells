@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.DuplicateAssert {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Assertion testing the same condition should be in different methods.
+        ///   Looks up a localized string similar to Assertion testing the same condition should be in different methods..
         /// </summary>
         internal static string AnalyzerDescription {
             get {

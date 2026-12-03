@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.AssertionRoulette {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Tests with more than one assertion should have each assertion with a message parameter.
+        ///   Looks up a localized string similar to Tests with more than one assertion should have each assertion with a message parameter..
         /// </summary>
         internal static string AnalyzerDescription {
             get {

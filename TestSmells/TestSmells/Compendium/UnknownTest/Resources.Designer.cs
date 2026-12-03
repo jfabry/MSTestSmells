@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.UnknownTest {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Tests should have assertions.
+        ///   Looks up a localized string similar to Tests should have assertions..
         /// </summary>
         internal static string AnalyzerDescription {
             get {

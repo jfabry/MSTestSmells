@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.SleepyTest {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Tests should not use Thread.Sleep.
+        ///   Looks up a localized string similar to Tests should not use Thread.Sleep..
         /// </summary>
         internal static string AnalyzerDescription {
             get {

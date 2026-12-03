@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.RedundantAssertion {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Assertions shouldn&apos;t compare an object with itself.
+        ///   Looks up a localized string similar to Assertions shouldn&apos;t compare an object with itself..
         /// </summary>
         internal static string AnalyzerDescription {
             get {

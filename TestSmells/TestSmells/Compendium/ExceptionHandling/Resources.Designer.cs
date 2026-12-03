@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.ExceptionHandling {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Test methods should not handle nor throw exceptions. Use Assert.ThrowsException instead.
+        ///   Looks up a localized string similar to Test methods should not handle nor throw exceptions. Use Assert.ThrowsException instead..
         /// </summary>
         internal static string AnalyzerDescription {
             get {

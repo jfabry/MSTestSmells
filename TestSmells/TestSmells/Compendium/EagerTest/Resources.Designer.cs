@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.EagerTest {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Test method should test a single production method.
+        ///   Looks up a localized string similar to Test method should test a single production method..
         /// </summary>
         internal static string AnalyzerDescription {
             get {

@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.ObviousFail {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Use Assert.Fail() instead of other assertion methods when it makes sense.
+        ///   Looks up a localized string similar to Use Assert.Fail() instead of other assertion methods when it makes sense..
         /// </summary>
         internal static string AnalyzerDescription {
             get {

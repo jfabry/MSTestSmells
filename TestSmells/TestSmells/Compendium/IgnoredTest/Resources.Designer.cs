@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.IgnoredTest {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Tests shouldn&apos;t be ignored.
+        ///   Looks up a localized string similar to Tests shouldn&apos;t be ignored..
         /// </summary>
         internal static string AnalyzerDescription {
             get {

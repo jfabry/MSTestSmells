@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.MysteryGuest {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Tests should not read data from an external file. use Inline Resource..
+        ///   Looks up a localized string similar to Tests should not read data from an external file. Use Inline Resource..
         /// </summary>
         internal static string AnalyzerDescription {
             get {
