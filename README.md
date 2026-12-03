@@ -2,6 +2,17 @@
 
 This is a set of Visual Studio analyzers and codefixes for detecting test smells in projects made with the testing framework MSTest.
 
+## Requirements
+The analyzers are built against Roslyn 5.6, so the compiler that runs them must be at least that new:
+
+| How you use it | Requirement |
+|----------------|-------------|
+| Visual Studio extension (VSIX) | Visual Studio 2026, version 18.7 or newer (64-bit). |
+| NuGet package | A .NET SDK whose compiler is Roslyn 5.6 or newer, for example SDK 10.0.301 or later. With an older SDK (such as 10.0.115) the build reports warning `CS9057` and the analyzers are skipped. |
+| Command line tool | The .NET 10 SDK. |
+
+The analyzers target the MSTest 3.x assertion API (`Microsoft.VisualStudio.TestTools.UnitTesting`). Support for MSTest 4 has not been verified yet.
+
 ## Detected Smells:
 | Test smell      | Description                                                                               |
 |------------------------|------------------------------------------------------------------------------------|

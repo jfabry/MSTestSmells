@@ -7,15 +7,15 @@
   </PropertyGroup>
   <PropertyGroup>
     <PackageId>TestSmells</PackageId>
-    <PackageVersion>1.0.1.0</PackageVersion>
-    <Authors>franss22</Authors>
+    <PackageVersion>2.0.0</PackageVersion>
+    <Authors>Francisco Ortiz, Johan Fabry</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/franss22/MSTestSmells/</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/franss22/MSTestSmells/</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/jfabry/MSTestSmells/</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/jfabry/MSTestSmells/</RepositoryUrl>
 	<PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
     <Description>Roslyn analyzers and code fixes that detect test smells (such as Assertion Roulette, Eager Test and Magic Number) in MSTest projects.</Description>
-    <Copyright>Copyright</Copyright>
+    <Copyright>Copyright (c) 2023-2026 Francisco Ortiz, Johan Fabry</Copyright>
     <PackageTags>TestSmells, analyzers</PackageTags>
     <DevelopmentDependency>true</DevelopmentDependency>
     <NoPackageAnalysis>true</NoPackageAnalysis>
