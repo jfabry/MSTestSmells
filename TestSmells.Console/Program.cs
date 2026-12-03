@@ -104,7 +104,7 @@ namespace TestSmells.Console
 
                 var methodPrinter = new Printer(options.MethodListOutput);
                
-                var methodNames = testMethodsBag.Select(m => m.ToString());
+                var methodNames = testMethodsBag.Select(m => m.ToString() ?? string.Empty);
 
                 methodPrinter.Print("Method name");
                 methodPrinter.Print(methodNames);
@@ -114,7 +114,7 @@ namespace TestSmells.Console
 
         private static async Task<List<Diagnostic>> AnalyzeSolution(List<Diagnostic> diagnostics, ConcurrentBag<ProjectSummary> projectSummaries, ConcurrentBag<ISymbol> testMethodsBag, ImmutableArray<DiagnosticAnalyzer> analyzers, Dictionary<string, string?> severityConfig, Compilation?[] compilations)
         {
-            var analysis = compilations.Where(c => c != null)
+            var analysis = compilations.OfType<Compilation>()
                                 .Select(c => ProcessCompilation(c, analyzers, projectSummaries, testMethodsBag, severityConfig)).ToArray();
             return (await Task.WhenAll(analysis)).SelectMany(x => x).ToList();
         }
@@ -163,7 +163,7 @@ namespace TestSmells.Console
                 {
                     try
                     {
-                        return severitiesProperty.Deserialize<Dictionary<string, string>>();
+                        return severitiesProperty.Deserialize<Dictionary<string, string?>>() ?? new();
                     }
                     catch (Exception ex)
                     {
@@ -387,7 +387,7 @@ namespace TestSmells.Console
 
 
 
-        private static void CountTests(Compilation compilation, INamedTypeSymbol? testClassAttr, INamedTypeSymbol? testMethodAttr, out int testClassAmount, out int testMethodAmount, out ISymbol[] testMethodList)
+        private static void CountTests(Compilation compilation, INamedTypeSymbol testClassAttr, INamedTypeSymbol testMethodAttr, out int testClassAmount, out int testMethodAmount, out ISymbol[] testMethodList)
         {
             var testClasses = GetTestClassSymbols(compilation.SourceModule.GlobalNamespace, testClassAttr);
             testClassAmount = testClasses.Count();

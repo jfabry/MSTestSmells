@@ -33,9 +33,22 @@ namespace TestSmells.AssertionRoulette
             ChangedDocument = changedDocument;
         }
 
-        public override async void Apply(Workspace workspace, CancellationToken cancellationToken)
+        public override void Apply(Workspace workspace, CancellationToken cancellationToken)
         {
-            await SelectText(cancellationToken, ChangedDocument);
+            // Fire and forget on purpose: selecting the inserted text must neither block nor fail applying the fix.
+            _ = SelectTextSafelyAsync(cancellationToken);
+        }
+
+        private async Task SelectTextSafelyAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                await SelectText(cancellationToken, ChangedDocument);
+            }
+            catch (Exception)
+            {
+                // Purely cosmetic (editor selection); an exception here must never reach the host process.
+            }
         }
     }
 

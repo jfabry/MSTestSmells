@@ -8,7 +8,7 @@ namespace TestSmells.Console
         private class ConsoleProgramOptions
         {
             [Option('s', "solution", Required = true, HelpText = "Absolute path to solution to be analyzed.")]
-            public string Solution { get; set; }
+            public string Solution { get; set; } = string.Empty; // Required = true: the parser always supplies it
 
             [Option('o', "output", Required = false, Default = null, HelpText = "File path for diagnostic csv output. If left empty, results are printed in stdout")]
             public string? Output { get; set; }

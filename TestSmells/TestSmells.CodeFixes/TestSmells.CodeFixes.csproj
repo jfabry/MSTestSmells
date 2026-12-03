@@ -2,6 +2,8 @@
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
     <LangVersion>latest</LangVersion>
+    <!-- NU1701: the Visual Studio SDK packages (Shell, Imaging, GraphModel, ...) are .NET Framework assemblies referenced from netstandard2.0. That is expected for code that only runs inside Visual Studio. -->
+    <NoWarn>$(NoWarn);NU1701</NoWarn>
     <IsPackable>false</IsPackable>
     <RootNamespace>TestSmells</RootNamespace>
   </PropertyGroup>
