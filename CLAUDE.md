@@ -166,8 +166,8 @@ nuget.org source still applies).
   directory of real `.cs` input files. `AssertionRoulette` and `MagicNumber` are split into several test classes
   and have large generated-looking corpora (`Corpus/<Assert|CollectionAssert|StringAssert>/<Method>/{MessageBoth,NoMessageBoth}.cs`,
   `Corpus/AreEqual/<TypeA><TypeB>[L].cs`).
-- **Corpus files are excluded from compilation** via `Compile/EmbeddedResource/None Remove="<Smell>\Corpus\**"` entries in
-  `TestSmells.Test.csproj`. A **new smell folder needs those three entries** or its corpus will be compiled into the test assembly.
+- **Corpus files are excluded from compilation** by three glob entries in `TestSmells.Test.csproj` (`Compile`/`EmbeddedResource`/`None` `Remove="**\Corpus\**"`).
+  Any directory named `Corpus` is covered automatically, so a new smell folder needs no csproj change.
 - `TestReader` (namespace `TestReading`) reads corpus files at runtime relative to the *project directory*, computed as
   three levels above `Environment.CurrentDirectory` (`bin/Debug/<tfm>`). Usage: `new TestReader("EagerTest", "Corpus").ReadTest("Foo.cs")`.
   Fixed-code expectations use a sibling `FooFixed.cs`.
@@ -175,14 +175,15 @@ nuget.org source still applies).
   `TestCode`, `ExpectedDiagnostics` (`VerifyCS.Diagnostic("EagerTest").WithSpan(...).WithArguments(...)` — extra `WithSpan` calls
   are the diagnostic's additional locations), `ReferenceAssemblies = TestSmellReferenceAssembly.Assemblies()` (net10.0 ref pack + MSTest
   3.1.1), then `test.TestState.AnalyzerConfigFiles.Add(TestOptions.EnableSingleDiagnosticForCompendium("<Smell>"))` so
-  only the smell under test is on (all other Compendium IDs set to `none`).
-  When you add a smell, add it to `TestOptions.EnableSingleDiagnosticForCompendium` — any Compendium smell missing from that list
-  stays enabled (default warning) in every other smell's tests. `GeneralFixture` is intentionally absent (standalone analyzer).
+  only the smell under test is on (all other Compendium IDs set to `none`). That `.editorconfig` is **generated from
+  `new AnalyzerCompendium().SupportedDiagnostics`**, so a newly added smell is covered automatically, and an unknown ID throws (catches typos).
+  `GeneralFixture` is not part of it (standalone analyzer, tested with its own verifier alias and no editorconfig).
   Line/column spans in expectations are tied to corpus file layout — editing a corpus file shifts them.
 - Code-fix tests use `CSharpCodeFixVerifier<Analyzer, CodeFixProvider>` and `FixedCode`.
 - `Verifiers/` contains the C# analyzer and code-fix verifier wrappers (stock Roslyn analyzer-template boilerplate). They use the framework's
   `DefaultVerifier`, which needs no MSTest-specific package; a failing expectation throws `InvalidOperationException`, which MSTest reports as a failed test.
-  The unused VB and code-refactoring variants were removed.
+  The unused VB and code-refactoring variants were removed, and the wrappers only keep the members the tests actually call (`Diagnostic()`,
+  `Diagnostic(string)`, `VerifyAnalyzerAsync`); there is no nullable-warnings transform since the corpus never uses nullable annotations.
 - `TestSmells.Test/.editorconfig` silences `UnknownTest` for the test project itself. It is picked up automatically (no csproj entry needed); this only
   shows up in the console tool's output (`UnknownTest` hits on this solution are counted as "hidden"), not in the unit tests.
 
@@ -193,7 +194,7 @@ nuget.org source still applies).
 2. Expose `internal static DiagnosticDescriptor Rule` and the registration/analysis method; add the rule to `ListOfDiagnostics()` and register it in
    `AnalyzerCompendium` inside the test-method symbol-start action.
 3. Optional fix: add `<Smell>/…CodeFixProvider.cs` + `CodeFixResources.resx` in `TestSmells.CodeFixes` (and csproj entries).
-4. Tests: `TestSmells.Test/<Smell>/…UnitTests.cs`, `Corpus/`, csproj `Remove` entries, and `TestOptions.EnableSingleDiagnosticForCompendium`.
+4. Tests: `TestSmells.Test/<Smell>/…UnitTests.cs` and a `Corpus/` folder (no csproj or `TestOptions` change is needed).
 5. Update `README.md` tables.
 
 ## Conventions & gotchas

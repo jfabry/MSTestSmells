@@ -3,9 +3,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Threading.Tasks;
 using VerifyCS = TestSmells.Test.CSharpAnalyzerVerifier<TestSmells.Compendium.AnalyzerCompendium>;
 
-//using VerifyCS = TestSmells.Test.CSharpCodeFixVerifier<
-//    TestSmells.AssertionRoulette.AssertionRouletteAnalyzer>;
-//    TestSmells.AssertionRoulette.AssertionRouletteCodeFixProvider >;
 using TestReading;
 
 namespace TestSmells.Test.AssertionRoulette

@@ -1,63 +1,19 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
-    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
     <!-- MSB3277: benign System.Collections.Immutable / Tasks.Dataflow version mismatch between the net10.0 reference pack and the Roslyn packages. -->
     <NoWarn>$(NoWarn);MSB3277</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="AssertionRoulette\Corpus\**" />
-    <Compile Remove="AssertionRoulette\OldCorpus\**" />
-    <Compile Remove="ConditionalTest\Corpus\**" />
-    <Compile Remove="DuplicateAssert\Corpus\**" />
-    <Compile Remove="EagerTest\Corpus\**" />
-    <Compile Remove="EmptyTest\Corpus\**" />
-    <Compile Remove="ExceptionHandling\Corpus\**" />
-    <Compile Remove="GeneralFixture\Corpus\**" />
-    <Compile Remove="IgnoredTest\Corpus\**" />
-    <Compile Remove="MagicNumber\Corpus\**" />
-    <Compile Remove="MysteryGuest\Corpus\**" />
-    <Compile Remove="ObviousFail\Corpus\**" />
-    <Compile Remove="RedundantAssertion\Corpus\**" />
-    <Compile Remove="SleepyTest\Corpus\**" />
-    <Compile Remove="UnknownTest\Corpus\**" />
-    <EmbeddedResource Remove="AssertionRoulette\Corpus\**" />
-    <EmbeddedResource Remove="AssertionRoulette\OldCorpus\**" />
-    <EmbeddedResource Remove="ConditionalTest\Corpus\**" />
-    <EmbeddedResource Remove="DuplicateAssert\Corpus\**" />
-    <EmbeddedResource Remove="EagerTest\Corpus\**" />
-    <EmbeddedResource Remove="EmptyTest\Corpus\**" />
-    <EmbeddedResource Remove="ExceptionHandling\Corpus\**" />
-    <EmbeddedResource Remove="GeneralFixture\Corpus\**" />
-    <EmbeddedResource Remove="IgnoredTest\Corpus\**" />
-    <EmbeddedResource Remove="MagicNumber\Corpus\**" />
-    <EmbeddedResource Remove="MysteryGuest\Corpus\**" />
-    <EmbeddedResource Remove="ObviousFail\Corpus\**" />
-    <EmbeddedResource Remove="RedundantAssertion\Corpus\**" />
-    <EmbeddedResource Remove="SleepyTest\Corpus\**" />
-    <EmbeddedResource Remove="UnknownTest\Corpus\**" />
-    <None Remove="AssertionRoulette\Corpus\**" />
-    <None Remove="AssertionRoulette\OldCorpus\**" />
-    <None Remove="ConditionalTest\Corpus\**" />
-    <None Remove="DuplicateAssert\Corpus\**" />
-    <None Remove="EagerTest\Corpus\**" />
-    <None Remove="EmptyTest\Corpus\**" />
-    <None Remove="ExceptionHandling\Corpus\**" />
-    <None Remove="GeneralFixture\Corpus\**" />
-    <None Remove="IgnoredTest\Corpus\**" />
-    <None Remove="MagicNumber\Corpus\**" />
-    <None Remove="MysteryGuest\Corpus\**" />
-    <None Remove="ObviousFail\Corpus\**" />
-    <None Remove="RedundantAssertion\Corpus\**" />
-    <None Remove="SleepyTest\Corpus\**" />
-    <None Remove="UnknownTest\Corpus\**" />
+    <!-- Corpus files are test inputs, not code: keep them out of the build. -->
+    <Compile Remove="**\Corpus\**" />
+    <EmbeddedResource Remove="**\Corpus\**" />
+    <None Remove="**\Corpus\**" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="MSTest.TestAdapter" Version="3.1.1" />
     <PackageReference Include="MSTest.TestFramework" Version="3.1.1" />
-    <PackageReference Include="Microsoft.CodeAnalysis" Version="5.6.0" />
     <!-- Direct reference only to override the vulnerable 9.0.6 that NuGet.Packaging (via the Roslyn testing packages) brings in. -->
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Analyzer.Testing" Version="1.1.4" />

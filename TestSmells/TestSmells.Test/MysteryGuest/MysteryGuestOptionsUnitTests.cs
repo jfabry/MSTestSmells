@@ -6,9 +6,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Threading.Tasks;
 using VerifyCS = TestSmells.Test.CSharpAnalyzerVerifier<TestSmells.Compendium.AnalyzerCompendium>;
 
-//using VerifyCS = TestSmells.Test.CSharpCodeFixVerifier<
-//    TestSmells.MagicNumber.MagicNumberAnalyzer,
-//    TestSmells.MagicNumber.MagicNumberCodeFixProvider>;
 using TestReading;
 
 namespace TestSmells.Test.MysteryGuest
