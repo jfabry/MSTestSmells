@@ -1,408 +1,124 @@
-﻿using Microsoft.CodeAnalysis.Testing;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
+﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Threading.Tasks;
-using VerifyCS = TestSmells.Test.CSharpAnalyzerVerifier<TestSmells.Compendium.AnalyzerCompendium>;
-
-using TestReading;
+using static TestSmells.Test.SmellVerifier;
 
 namespace TestSmells.Test.AssertionRoulette
 {
     [TestClass]
     public class AssertionRouletteCollectionAssertUnitTests
-
     {
+        private const string Smell = "AssertionRoulette";
 
-        private readonly ReferenceAssemblies UnitTestingAssembly = TestSmellReferenceAssembly.Assemblies();
-
-        private readonly (string filename, string content) ExcludeOtherCompendiumDiagnostics = TestOptions.EnableSingleDiagnosticForCompendium("AssertionRoulette");
-
-        private readonly TestReader testReader = new TestReader("AssertionRoulette", "Corpus", "CollectionAssert");
-        //No diagnostics expected to show up
-        [TestMethod]
-        public async Task EmptyProgram()
-        {
-            
-            var test = @"";
-
-            await VerifyCS.VerifyAnalyzerAsync(test);
-
-        }
+        private static string Source(string folder, string file) => Corpus.Read(Smell, "CollectionAssert", folder, file);
 
         [TestMethod]
-        public async Task AllItemsAreInstancesOfTypeWithMessage()
-        {
-            var testFolder = "AllItemsAreInstancesOfType";
-            var testFile = @"MessageBoth.cs";
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
+        public Task AllItemsAreInstancesOfTypeWithMessage() =>
+            VerifyAsync(Smell, Source("AllItemsAreInstancesOfType", "MessageBoth.cs"));
 
         [TestMethod]
-        public async Task AllItemsAreInstancesOfTypeWithoutMessage()
-        {
-            var testFolder = "AllItemsAreInstancesOfType";
-            var testFile = @"NoMessageBoth.cs";
-
-            var expected1st = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(13, 13, 13, 72).WithArguments("AllItemsAreInstancesOfType");
-            var expected2nd = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(17, 13, 17, 72).WithArguments("AllItemsAreInstancesOfType");
-
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { expected1st, expected2nd },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
+        public Task AllItemsAreInstancesOfTypeWithoutMessage() =>
+            VerifyAsync(Smell, Source("AllItemsAreInstancesOfType", "NoMessageBoth.cs"),
+                Diag(Smell, At(13, 13, 13, 72), "AllItemsAreInstancesOfType"),
+                Diag(Smell, At(17, 13, 17, 72), "AllItemsAreInstancesOfType"));
 
         [TestMethod]
-        public async Task AllItemsAreNotNullWithMessage()
-        {
-            var testFolder = "AllItemsAreNotNull";
-            var testFile = @"MessageBoth.cs";
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
+        public Task AllItemsAreNotNullWithMessage() =>
+            VerifyAsync(Smell, Source("AllItemsAreNotNull", "MessageBoth.cs"));
 
         [TestMethod]
-        public async Task AllItemsAreNotNullWithoutMessage()
-        {
-            var testFolder = "AllItemsAreNotNull";
-            var testFile = @"NoMessageBoth.cs";
-
-            var expected1st = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(13, 13, 13, 51).WithArguments("AllItemsAreNotNull");
-            var expected2nd = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(17, 13, 17, 51).WithArguments("AllItemsAreNotNull");
-
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { expected1st, expected2nd },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
+        public Task AllItemsAreNotNullWithoutMessage() =>
+            VerifyAsync(Smell, Source("AllItemsAreNotNull", "NoMessageBoth.cs"),
+                Diag(Smell, At(13, 13, 13, 51), "AllItemsAreNotNull"),
+                Diag(Smell, At(17, 13, 17, 51), "AllItemsAreNotNull"));
 
         [TestMethod]
-        public async Task AllItemsAreUniqueWithMessage()
-        {
-            var testFolder = "AllItemsAreUnique";
-            var testFile = @"MessageBoth.cs";
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
+        public Task AllItemsAreUniqueWithMessage() =>
+            VerifyAsync(Smell, Source("AllItemsAreUnique", "MessageBoth.cs"));
 
         [TestMethod]
-        public async Task AllItemsAreUniqueWithoutMessage()
-        {
-            var testFolder = "AllItemsAreUnique";
-            var testFile = @"NoMessageBoth.cs";
-
-            var expected1st = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(13, 13, 13, 50).WithArguments("AllItemsAreUnique");
-            var expected2nd = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(17, 13, 17, 50).WithArguments("AllItemsAreUnique");
-
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { expected1st, expected2nd },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
+        public Task AllItemsAreUniqueWithoutMessage() =>
+            VerifyAsync(Smell, Source("AllItemsAreUnique", "NoMessageBoth.cs"),
+                Diag(Smell, At(13, 13, 13, 50), "AllItemsAreUnique"),
+                Diag(Smell, At(17, 13, 17, 50), "AllItemsAreUnique"));
 
         [TestMethod]
-        public async Task AreEqualWithMessage()
-        {
-            var testFolder = "AreEqual";
-            var testFile = @"MessageBoth.cs";
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
+        public Task AreEqualWithMessage() =>
+            VerifyAsync(Smell, Source("AreEqual", "MessageBoth.cs"));
 
         [TestMethod]
-        public async Task AreEqualWithoutMessage()
-        {
-            var testFolder = "AreEqual";
-            var testFile = @"NoMessageBoth.cs";
-
-            var expected1st = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(13, 13, 13, 44).WithArguments("AreEqual");
-            var expected2nd = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(17, 13, 17, 44).WithArguments("AreEqual");
-
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { expected1st, expected2nd },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
+        public Task AreEqualWithoutMessage() =>
+            VerifyAsync(Smell, Source("AreEqual", "NoMessageBoth.cs"),
+                Diag(Smell, At(13, 13, 13, 44), "AreEqual"),
+                Diag(Smell, At(17, 13, 17, 44), "AreEqual"));
 
         [TestMethod]
-        public async Task AreEquivalentWithMessage()
-        {
-            var testFolder = "AreEquivalent";
-            var testFile = @"MessageBoth.cs";
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
+        public Task AreEquivalentWithMessage() =>
+            VerifyAsync(Smell, Source("AreEquivalent", "MessageBoth.cs"));
 
         [TestMethod]
-        public async Task AreEquivalentWithoutMessage()
-        {
-            var testFolder = "AreEquivalent";
-            var testFile = @"NoMessageBoth.cs";
-
-            var expected1st = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(13, 13, 13, 49).WithArguments("AreEquivalent");
-            var expected2nd = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(17, 13, 17, 49).WithArguments("AreEquivalent");
-
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { expected1st, expected2nd },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
+        public Task AreEquivalentWithoutMessage() =>
+            VerifyAsync(Smell, Source("AreEquivalent", "NoMessageBoth.cs"),
+                Diag(Smell, At(13, 13, 13, 49), "AreEquivalent"),
+                Diag(Smell, At(17, 13, 17, 49), "AreEquivalent"));
 
         [TestMethod]
-        public async Task AreNotEqualWithMessage()
-        {
-            var testFolder = "AreNotEqual";
-            var testFile = @"MessageBoth.cs";
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
+        public Task AreNotEqualWithMessage() =>
+            VerifyAsync(Smell, Source("AreNotEqual", "MessageBoth.cs"));
 
         [TestMethod]
-        public async Task AreNotEqualWithoutMessage()
-        {
-            var testFolder = "AreNotEqual";
-            var testFile = @"NoMessageBoth.cs";
-
-            var expected1st = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(13, 13, 13, 47).WithArguments("AreNotEqual");
-            var expected2nd = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(17, 13, 17, 47).WithArguments("AreNotEqual");
-
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { expected1st, expected2nd },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
+        public Task AreNotEqualWithoutMessage() =>
+            VerifyAsync(Smell, Source("AreNotEqual", "NoMessageBoth.cs"),
+                Diag(Smell, At(13, 13, 13, 47), "AreNotEqual"),
+                Diag(Smell, At(17, 13, 17, 47), "AreNotEqual"));
 
         [TestMethod]
-        public async Task AreNotEquivalentWithMessage()
-        {
-            var testFolder = "AreNotEquivalent";
-            var testFile = @"MessageBoth.cs";
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
+        public Task AreNotEquivalentWithMessage() =>
+            VerifyAsync(Smell, Source("AreNotEquivalent", "MessageBoth.cs"));
 
         [TestMethod]
-        public async Task AreNotEquivalentWithoutMessage()
-        {
-            var testFolder = "AreNotEquivalent";
-            var testFile = @"NoMessageBoth.cs";
-
-            var expected1st = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(13, 13, 13, 52).WithArguments("AreNotEquivalent");
-            var expected2nd = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(17, 13, 17, 52).WithArguments("AreNotEquivalent");
-
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { expected1st, expected2nd },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
+        public Task AreNotEquivalentWithoutMessage() =>
+            VerifyAsync(Smell, Source("AreNotEquivalent", "NoMessageBoth.cs"),
+                Diag(Smell, At(13, 13, 13, 52), "AreNotEquivalent"),
+                Diag(Smell, At(17, 13, 17, 52), "AreNotEquivalent"));
 
         [TestMethod]
-        public async Task ContainsWithMessage()
-        {
-            var testFolder = "Contains";
-            var testFile = @"MessageBoth.cs";
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
+        public Task ContainsWithMessage() =>
+            VerifyAsync(Smell, Source("Contains", "MessageBoth.cs"));
 
         [TestMethod]
-        public async Task ContainsWithoutMessage()
-        {
-            var testFolder = "Contains";
-            var testFile = @"NoMessageBoth.cs";
-
-            var expected1st = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(13, 13, 13, 44).WithArguments("Contains");
-            var expected2nd = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(17, 13, 17, 44).WithArguments("Contains");
-
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { expected1st, expected2nd },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
+        public Task ContainsWithoutMessage() =>
+            VerifyAsync(Smell, Source("Contains", "NoMessageBoth.cs"),
+                Diag(Smell, At(13, 13, 13, 44), "Contains"),
+                Diag(Smell, At(17, 13, 17, 44), "Contains"));
 
         [TestMethod]
-        public async Task DoesNotContainWithMessage()
-        {
-            var testFolder = "DoesNotContain";
-            var testFile = @"MessageBoth.cs";
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
+        public Task DoesNotContainWithMessage() =>
+            VerifyAsync(Smell, Source("DoesNotContain", "MessageBoth.cs"));
 
         [TestMethod]
-        public async Task DoesNotContainWithoutMessage()
-        {
-            var testFolder = "DoesNotContain";
-            var testFile = @"NoMessageBoth.cs";
-
-            var expected1st = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(13, 13, 13, 50).WithArguments("DoesNotContain");
-            var expected2nd = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(17, 13, 17, 50).WithArguments("DoesNotContain");
-
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { expected1st, expected2nd },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
+        public Task DoesNotContainWithoutMessage() =>
+            VerifyAsync(Smell, Source("DoesNotContain", "NoMessageBoth.cs"),
+                Diag(Smell, At(13, 13, 13, 50), "DoesNotContain"),
+                Diag(Smell, At(17, 13, 17, 50), "DoesNotContain"));
 
         [TestMethod]
-        public async Task IsNotSubsetOfWithMessage()
-        {
-            var testFolder = "IsNotSubsetOf";
-            var testFile = @"MessageBoth.cs";
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
+        public Task IsNotSubsetOfWithMessage() =>
+            VerifyAsync(Smell, Source("IsNotSubsetOf", "MessageBoth.cs"));
 
         [TestMethod]
-        public async Task IsNotSubsetOfWithoutMessage()
-        {
-            var testFolder = "IsNotSubsetOf";
-            var testFile = @"NoMessageBoth.cs";
-
-            var expected1st = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(13, 13, 13, 49).WithArguments("IsNotSubsetOf");
-            var expected2nd = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(17, 13, 17, 49).WithArguments("IsNotSubsetOf");
-
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { expected1st, expected2nd },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
+        public Task IsNotSubsetOfWithoutMessage() =>
+            VerifyAsync(Smell, Source("IsNotSubsetOf", "NoMessageBoth.cs"),
+                Diag(Smell, At(13, 13, 13, 49), "IsNotSubsetOf"),
+                Diag(Smell, At(17, 13, 17, 49), "IsNotSubsetOf"));
 
         [TestMethod]
-        public async Task IsSubsetOfWithMessage()
-        {
-            var testFolder = "IsSubsetOf";
-            var testFile = @"MessageBoth.cs";
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
+        public Task IsSubsetOfWithMessage() =>
+            VerifyAsync(Smell, Source("IsSubsetOf", "MessageBoth.cs"));
 
         [TestMethod]
-        public async Task IsSubsetOfWithoutMessage()
-        {
-            var testFolder = "IsSubsetOf";
-            var testFile = @"NoMessageBoth.cs";
-
-            var expected1st = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(13, 13, 13, 46).WithArguments("IsSubsetOf");
-            var expected2nd = VerifyCS.Diagnostic("AssertionRoulette").WithSpan(17, 13, 17, 46).WithArguments("IsSubsetOf");
-
-            var test = new VerifyCS.Test
-{
-    TestCode = testReader.ReadTest(testFolder, testFile),
-    ExpectedDiagnostics = { expected1st, expected2nd },
-    ReferenceAssemblies = UnitTestingAssembly
-};
-test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-await test.RunAsync();
-        }
-
-
-
+        public Task IsSubsetOfWithoutMessage() =>
+            VerifyAsync(Smell, Source("IsSubsetOf", "NoMessageBoth.cs"),
+                Diag(Smell, At(13, 13, 13, 46), "IsSubsetOf"),
+                Diag(Smell, At(17, 13, 17, 46), "IsSubsetOf"));
     }
 }

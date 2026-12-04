@@ -273,17 +273,7 @@ namespace TestSmells.Console
         {
             DiagnosticAnalyzer[] a =
             {
-                //AssertionRoulette
-                //ConditionalTest
-                //EmptyTest
-                //ExceptionHandling
-                //IgnoredTest
-                //MagicNumber
-                //RedundantAssertion
-                //SleepyTest
-                //Mystery Guest
-                //Duplicate Assert
-                //Unknown Test
+                // All smells run inside this one analyzer (see AnalyzerCompendium.ListOfDiagnostics for the list).
                 new Compendium.AnalyzerCompendium(),
             };
             return ImmutableArray.Create(a);

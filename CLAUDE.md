@@ -154,7 +154,7 @@ added back explicitly.
 ```bash
 dotnet build TestSmells/TestSmells.Test/TestSmells.Test.csproj     # analyzers + code fixes + tests (verified: 0 errors)
 dotnet build TestSmells.Console/TestSmells.Console.csproj          # CLI (verified: 0 errors)
-dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj     # full suite: 272 tests, ~30 s
+dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj     # full suite: 269 tests, ~30 s
 dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj --filter "FullyQualifiedName~EagerTest"
 dotnet run --project TestSmells.Console -- -s <path\to\solution.sln> -o out.csv -m methods.csv
 ```
@@ -189,13 +189,9 @@ nuget.org source still applies).
   Line/column spans in expectations are tied to corpus file layout — editing a corpus file shifts them.
 - `EmptyProgramUnitTests` is the one "empty program" smoke test for all smells (they share one analyzer; it runs without an MSTest reference, so it only
   exercises the early exit).
-- **Not yet converted:** the five matrix classes (`MagicNumberAreEqual/AreNotEqualUnitTests`, `AssertionRouletteAssert/CollectionAssert/StringAssertUnitTest`)
-  still use the older style: `TestReader` (namespace `TestReading`; computes the project directory as three levels above `Environment.CurrentDirectory`) and a
-  `VerifyCS = CSharpAnalyzerVerifier<AnalyzerCompendium>` alias with `new VerifyCS.Test { ... }`. Once they are gone, `TestReader` and `Verifiers/` can be deleted.
-- `Verifiers/` (now used only by those five classes) contains the C# analyzer and code-fix verifier wrappers (stock Roslyn analyzer-template boilerplate). They use the framework's
-  `DefaultVerifier`, which needs no MSTest-specific package; a failing expectation throws `InvalidOperationException`, which MSTest reports as a failed test.
-  The unused VB and code-refactoring variants were removed, and the wrappers only keep the members the tests actually call (`Diagnostic()`,
-  `Diagnostic(string)`, `VerifyAnalyzerAsync`); there is no nullable-warnings transform since the corpus never uses nullable annotations.
+- The matrix classes (`MagicNumberAreEqual/AreNotEqualUnitTests`, `AssertionRouletteAssert/CollectionAssert/StringAssertUnitTest`) are written in the same
+  style: one `VerifyAsync(...)` per case over a corpus file, with a `Source(...)` helper that adds the corpus sub-folder (`AreEqual`, `Assert/<Method>`, ...).
+  A failing expectation throws `InvalidOperationException`, which MSTest reports as a failed test.
 - `TestSmells.Test/.editorconfig` silences `UnknownTest` for the test project itself. It is picked up automatically (no csproj entry needed); this only
   shows up in the console tool's output (`UnknownTest` hits on this solution are counted as "hidden"), not in the unit tests.
 
