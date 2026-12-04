@@ -1,121 +1,39 @@
-﻿
-using Microsoft.CodeAnalysis.Testing;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
-
-
+﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Threading.Tasks;
-using VerifyCS = TestSmells.Test.CSharpAnalyzerVerifier<TestSmells.Compendium.AnalyzerCompendium>;
-
-using TestReading;
+using static TestSmells.Test.SmellVerifier;
 
 namespace TestSmells.Test.MysteryGuest
 {
     [TestClass]
     public class MysteryGuestFileStreamReadUnitTests
-
     {
+        private const string Smell = "MysteryGuest";
 
-        private readonly ReferenceAssemblies UnitTestingAssembly = TestSmellReferenceAssembly.Assemblies();
-
-        private readonly (string filename, string content) ExcludeOtherCompendiumDiagnostics = TestOptions.EnableSingleDiagnosticForCompendium("MysteryGuest");
-
-
-
-        private readonly TestReader testReader = new TestReader("MysteryGuest", "Corpus", "FileStreamRead");
-
-        //No diagnostics expected to show up
-        [TestMethod]
-        public async Task EmptyProgram()
-        {
-            var test = @"";
-
-            await VerifyCS.VerifyAnalyzerAsync(test);
-        }
+        private static string Source(string file) => Corpus.Read(Smell, "FileStreamRead", file);
 
         [TestMethod]
-        public async Task BeginRead()
-        {
-            var testFile = @"BeginRead.cs";
-
-            var diagnostic = VerifyCS.Diagnostic("MysteryGuest").WithSpan(17, 24, 17, 64).WithArguments("TestMethod");
-
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { diagnostic },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task BeginRead() =>
+            VerifyAsync(Smell, Source("BeginRead.cs"),
+                Diag(Smell, At(17, 24, 17, 64), "TestMethod"));
 
         [TestMethod]
-        public async Task EndRead()
-        {
-            var testFile = @"EndRead.cs";
-
-            var diagnostic = VerifyCS.Diagnostic("MysteryGuest").WithSpan(16, 24, 16, 47).WithArguments("TestMethod");
-
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { diagnostic },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task EndRead() =>
+            VerifyAsync(Smell, Source("EndRead.cs"),
+                Diag(Smell, At(16, 24, 16, 47), "TestMethod"));
 
         [TestMethod]
-        public async Task Read()
-        {
-            var testFile = @"Read.cs";
-
-            var diagnostic = VerifyCS.Diagnostic("MysteryGuest").WithSpan(16, 24, 16, 44).WithArguments("TestMethod");
-
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { diagnostic },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task Read() =>
+            VerifyAsync(Smell, Source("Read.cs"),
+                Diag(Smell, At(16, 24, 16, 44), "TestMethod"));
 
         [TestMethod]
-        public async Task ReadAsync()
-        {
-            var testFile = @"ReadAsync.cs";
-
-            var diagnostic = VerifyCS.Diagnostic("MysteryGuest").WithSpan(16, 30, 16, 55).WithArguments("TestMethod");
-
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { diagnostic },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task ReadAsync() =>
+            VerifyAsync(Smell, Source("ReadAsync.cs"),
+                Diag(Smell, At(16, 30, 16, 55), "TestMethod"));
 
         [TestMethod]
-        public async Task ReadByte()
-        {
-            var testFile = @"ReadByte.cs";
-
-            var diagnostic = VerifyCS.Diagnostic("MysteryGuest").WithSpan(15, 24, 15, 39).WithArguments("TestMethod");
-
-            await new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { diagnostic },
-                ReferenceAssemblies = UnitTestingAssembly
-            }.RunAsync();
-        }
-
- 
-
+        public Task ReadByte() =>
+            VerifyAsync(Smell, Source("ReadByte.cs"),
+                Diag(Smell, At(15, 24, 15, 39), "TestMethod"));
     }
 }

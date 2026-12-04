@@ -1,167 +1,53 @@
-﻿using Microsoft.CodeAnalysis.Testing;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
+﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Threading.Tasks;
-using VerifyCS = TestSmells.Test.CSharpAnalyzerVerifier<TestSmells.Compendium.AnalyzerCompendium>;
-using TestReading;
+using static TestSmells.Test.SmellVerifier;
 
 namespace TestSmells.Test.ConditionalTest
 {
     [TestClass]
     public class ConditionalTestUnitTests
-
     {
+        private const string Smell = "ConditionalTest";
 
-        private readonly ReferenceAssemblies UnitTestingAssembly = TestSmellReferenceAssembly.Assemblies();
-
-        private readonly TestReader testReader = new TestReader("ConditionalTest", "Corpus");
-
-        private readonly (string filename, string content) ExcludeOtherCompendiumDiagnostics = TestOptions.EnableSingleDiagnosticForCompendium("ConditionalTest");
-
-        //No diagnostics expected to show up
-        [TestMethod]
-        public async Task EmptyProgram()
-        {
-            var test = @"";
-
-            await VerifyCS.VerifyAnalyzerAsync(test);
-        }
-
-
+        private static string Source(string file) => Corpus.Read(Smell, file);
 
         [TestMethod]
-        public async Task SimpleIf()
-        {
-            var testFile = @"SimpleIf.cs";
-            var expected = VerifyCS.Diagnostic("ConditionalTest")
-                .WithSpan(14, 13, 17, 14)
-                .WithArguments("TestMethod1", "conditional");
-
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { expected },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task SimpleIf() =>
+            VerifyAsync(Smell, Source("SimpleIf.cs"),
+                Diag(Smell, At(14, 13, 17, 14), "TestMethod1", "conditional"));
 
         [TestMethod]
-        public async Task Do()
-        {
-            var testFile = @"Do.cs";
-            var expected = VerifyCS.Diagnostic("ConditionalTest").WithSpan(14, 13, 17, 35).WithArguments("TestMethod1", "loop");
-
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { expected },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task Do() =>
+            VerifyAsync(Smell, Source("Do.cs"),
+                Diag(Smell, At(14, 13, 17, 35), "TestMethod1", "loop"));
 
         [TestMethod]
-        public async Task For()
-        {
-            var testFile = @"For.cs";
-            var expected = VerifyCS.Diagnostic("ConditionalTest").WithSpan(14, 13, 17, 14).WithArguments("TestMethod1", "loop")
-;
-
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { expected },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task For() =>
+            VerifyAsync(Smell, Source("For.cs"),
+                Diag(Smell, At(14, 13, 17, 14), "TestMethod1", "loop"));
 
         [TestMethod]
-        public async Task Foreach()
-        {
-            var testFile = @"Foreach.cs";
-
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task Foreach() =>
+            VerifyAsync(Smell, Source("Foreach.cs"));
 
         [TestMethod]
-        public async Task IfElse()
-        {
-            var testFile = @"IfElse.cs";
-            var expected = VerifyCS.Diagnostic("ConditionalTest").WithSpan(14, 13, 21, 14).WithArguments("TestMethod1", "conditional");
-
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { expected },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task IfElse() =>
+            VerifyAsync(Smell, Source("IfElse.cs"),
+                Diag(Smell, At(14, 13, 21, 14), "TestMethod1", "conditional"));
 
         [TestMethod]
-        public async Task Switch()
-        {
-            var testFile = @"Switch.cs";
-            var expected = VerifyCS.Diagnostic("ConditionalTest").WithSpan(15, 13, 26, 14).WithArguments("TestMethod1", "switch");
-
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { expected },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task Switch() =>
+            VerifyAsync(Smell, Source("Switch.cs"),
+                Diag(Smell, At(15, 13, 26, 14), "TestMethod1", "switch"));
 
         [TestMethod]
-        public async Task TernaryIf()
-        {
-            var testFile = @"TernaryIf.cs";
-            var expected = VerifyCS.Diagnostic("ConditionalTest").WithSpan(14, 20, 14, 39).WithArguments("TestMethod1", "conditional");
-
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { expected },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task TernaryIf() =>
+            VerifyAsync(Smell, Source("TernaryIf.cs"),
+                Diag(Smell, At(14, 20, 14, 39), "TestMethod1", "conditional"));
 
         [TestMethod]
-        public async Task While()
-        {
-            var testFile = @"While.cs";
-            var expected = VerifyCS.Diagnostic("ConditionalTest").WithSpan(14, 13, 17, 14).WithArguments("TestMethod1", "loop");
-
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { expected },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
-
-
-
-
-
-
+        public Task While() =>
+            VerifyAsync(Smell, Source("While.cs"),
+                Diag(Smell, At(14, 13, 17, 14), "TestMethod1", "loop"));
     }
 }

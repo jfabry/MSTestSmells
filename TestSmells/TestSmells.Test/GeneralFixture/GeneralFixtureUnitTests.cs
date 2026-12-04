@@ -1,83 +1,44 @@
-﻿
-using Microsoft.CodeAnalysis.Testing;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
-
-
+﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Threading.Tasks;
-using VerifyCS = TestSmells.Test.CSharpAnalyzerVerifier<TestSmells.GeneralFixture.GeneralFixtureAnalyzer>;
-using TestReading;
+using static TestSmells.Test.SmellVerifier;
+using GeneralFixtureAnalyzer = TestSmells.GeneralFixture.GeneralFixtureAnalyzer;
 
 namespace TestSmells.Test.GeneralFixture
 {
+    /// <remarks>
+    /// GeneralFixture is not part of the AnalyzerCompendium: it is a standalone analyzer, so these tests use
+    /// <see cref="SmellVerifier.VerifyStandaloneAsync{TAnalyzer}"/> (no .editorconfig) instead of <see cref="SmellVerifier.VerifyAsync"/>.
+    /// </remarks>
     [TestClass]
     public class GeneralFixtureUnitTests
-
     {
+        private const string Smell = "GeneralFixture";
 
-        private readonly ReferenceAssemblies UnitTestingAssembly = TestSmellReferenceAssembly.Assemblies();
+        private static string Source(string file) => Corpus.Read(Smell, file);
 
-        private readonly TestReader testReader = new TestReader("GeneralFixture", "Corpus");
-
-
-
-
-        //No diagnostics expected to show up
+        // Smoke test, same as the shared one for the Compendium (EmptyProgramUnitTests) but for this analyzer.
         [TestMethod]
-        public async Task EmptyProgram()
-        {
-            var test = @"";
-
-            await VerifyCS.VerifyAnalyzerAsync(test);
-        }
+        public Task EmptyProgram() =>
+            VerifyEmptyProgramAsync<GeneralFixtureAnalyzer>();
 
         [TestMethod]
-        public async Task TestClass()
-        {
-            var testFile = @"TestClass.cs";
-            var diagnosticField1 = VerifyCS.Diagnostic().WithSpan(16, 13, 16, 27).WithArguments("field_num1", "TestMethod");
-
-            var diagnosticField2 = VerifyCS.Diagnostic().WithSpan(19, 13, 19, 34).WithArguments("field_num2", "TestMethod");
-            await new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { diagnosticField1, diagnosticField2 },
-                ReferenceAssemblies = UnitTestingAssembly
-            }.RunAsync();
-        }
+        public Task TestClass() =>
+            VerifyStandaloneAsync<GeneralFixtureAnalyzer>(Source("TestClass.cs"),
+                Diag(Smell, At(16, 13, 16, 27), "field_num1", "TestMethod"),
+                Diag(Smell, At(19, 13, 19, 34), "field_num2", "TestMethod"));
 
         [TestMethod]
-        public async Task NoFieldsUsed()
-        {
-            var testFile = @"NoFieldsUsed.cs";
-
-            await new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = {
-            VerifyCS.Diagnostic().WithSpan(16, 13, 16, 27).WithArguments("field_num1", "TestMethod"),
-            VerifyCS.Diagnostic().WithSpan(16, 13, 16, 27).WithArguments("field_num1", "TestMethod1"),
-            VerifyCS.Diagnostic().WithSpan(17, 13, 17, 27).WithArguments("field_num2", "TestMethod"),
-            VerifyCS.Diagnostic().WithSpan(17, 13, 17, 27).WithArguments("field_num2", "TestMethod1"),
-            VerifyCS.Diagnostic().WithSpan(18, 13, 18, 27).WithArguments("field_num3", "TestMethod"),
-            VerifyCS.Diagnostic().WithSpan(18, 13, 18, 27).WithArguments("field_num3", "TestMethod1"),
-            },
-                ReferenceAssemblies = UnitTestingAssembly
-            }.RunAsync();
-        }
+        public Task NoFieldsUsed() =>
+            VerifyStandaloneAsync<GeneralFixtureAnalyzer>(Source("NoFieldsUsed.cs"),
+                Diag(Smell, At(16, 13, 16, 27), "field_num1", "TestMethod"),
+                Diag(Smell, At(16, 13, 16, 27), "field_num1", "TestMethod1"),
+                Diag(Smell, At(17, 13, 17, 27), "field_num2", "TestMethod"),
+                Diag(Smell, At(17, 13, 17, 27), "field_num2", "TestMethod1"),
+                Diag(Smell, At(18, 13, 18, 27), "field_num3", "TestMethod"),
+                Diag(Smell, At(18, 13, 18, 27), "field_num3", "TestMethod1"));
 
         [TestMethod]
-        public async Task AllFieldsUsed()
-        {
-            var testFile = @"AllFieldsUsed.cs";
-
-            await new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { },
-                ReferenceAssemblies = UnitTestingAssembly
-            }.RunAsync();
-        }
-
-
+        public Task AllFieldsUsed() =>
+            VerifyStandaloneAsync<GeneralFixtureAnalyzer>(Source("AllFieldsUsed.cs"));
     }
 }

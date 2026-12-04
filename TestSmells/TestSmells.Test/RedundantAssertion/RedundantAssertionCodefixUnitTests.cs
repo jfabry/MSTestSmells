@@ -1,57 +1,25 @@
-﻿using Microsoft.CodeAnalysis.Testing;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
+﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Threading.Tasks;
-using VerifyCS = TestSmells.Test.CSharpCodeFixVerifier<
-    TestSmells.Compendium.AnalyzerCompendium,
-    TestSmells.RedundantAssertion.RedundantAssertionCodeFixProvider>;
-using TestReading;
+using static TestSmells.Test.SmellVerifier;
+using RedundantAssertionCodeFix = TestSmells.RedundantAssertion.RedundantAssertionCodeFixProvider;
 
 namespace TestSmells.Test.RedundantAssertion
 {
     [TestClass]
     public class RedundantAssertionCodefixUnitTests
-
     {
-        private readonly ReferenceAssemblies UnitTestingAssembly = TestSmellReferenceAssembly.Assemblies();
+        private const string Smell = "RedundantAssertion";
 
-        private readonly TestReader testReader = new TestReader("RedundantAssertion", "Corpus");
-
-        private readonly (string filename, string content) ExcludeOtherCompendiumDiagnostics = TestOptions.EnableSingleDiagnosticForCompendium("RedundantAssertion");
-
+        private static string Source(string file) => Corpus.Read(Smell, file);
 
         [TestMethod]
-        public async Task SameIdentifier()
-        {
-            var testFile = @"SameIdentifier.cs";
-            var fixedFile = @"SameIdentifierFixed.cs";
-            var expected = VerifyCS.Diagnostic("RedundantAssertion").WithSpan(13, 13, 13, 34).WithArguments("TestMethod1", "AreEqual");
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { expected },
-                FixedCode = testReader.ReadTest(fixedFile),
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task SameIdentifier() =>
+            VerifyFixAsync<RedundantAssertionCodeFix>(Smell, Source("SameIdentifier.cs"), Source("SameIdentifierFixed.cs"),
+                Diag(Smell, At(13, 13, 13, 34), "TestMethod1", "AreEqual"));
 
         [TestMethod]
-        public async Task DeletesComments()
-        {
-            var testFile = @"SameButWithComments.cs";
-            var fixedFile = @"SameIdentifierFixed.cs";
-            var expected = VerifyCS.Diagnostic("RedundantAssertion").WithSpan(13, 13, 13, 44).WithArguments("TestMethod1", "AreEqual");
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { expected },
-                FixedCode = testReader.ReadTest(fixedFile),
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
-
+        public Task DeletesComments() =>
+            VerifyFixAsync<RedundantAssertionCodeFix>(Smell, Source("SameButWithComments.cs"), Source("SameIdentifierFixed.cs"),
+                Diag(Smell, At(13, 13, 13, 44), "TestMethod1", "AreEqual"));
     }
 }

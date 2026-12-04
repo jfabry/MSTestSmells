@@ -1,170 +1,70 @@
-﻿using Microsoft.CodeAnalysis.Testing;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
+﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Threading.Tasks;
-using VerifyCS = TestSmells.Test.CSharpAnalyzerVerifier<TestSmells.Compendium.AnalyzerCompendium>;
-using TestReading;
+using static TestSmells.Test.SmellVerifier;
 
 namespace TestSmells.Test.DuplicateAssert
 {
     [TestClass]
     public class DuplicateAssertUnitTests
-
     {
+        private const string Smell = "DuplicateAssert";
 
-        private readonly ReferenceAssemblies UnitTestingAssembly = TestSmellReferenceAssembly.Assemblies();
+        private static string Source(string file) => Corpus.Read(Smell, file);
 
-        private readonly (string filename, string content) ExcludeOtherCompendiumDiagnostics = TestOptions.EnableSingleDiagnosticForCompendium("DuplicateAssert");
-
-
-        private readonly TestReader testReader = new TestReader("DuplicateAssert", "Corpus");
-        //No diagnostics expected to show up
-        [TestMethod]
-        public async Task EmptyProgram()
-        {
-            var test = @"";
-
-            await VerifyCS.VerifyAnalyzerAsync(test);
-        }
-
-
+        // In every diagnostic below: the primary location is the first duplicate assertion; the additional locations are
+        // the test method's name, then each of the duplicate assertions.
 
         [TestMethod]
-        public async Task SimpleDuplicateAssert()
-        {
-            var testFile = @"SimpleDuplicateAssert.cs";
-            var expected = VerifyCS.Diagnostic("DuplicateAssert")
-                .WithSpan(16, 13, 16, 34)//1st assert
-                .WithSpan(11, 21, 11, 32)//method
-                .WithSpan(16, 13, 16, 34)//1st assert
-                .WithSpan(18, 13, 18, 34)//2nd assert
-                .WithArguments("TestMethod1", "16, 18");
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { expected },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task SimpleDuplicateAssert() =>
+            VerifyAsync(Smell, Source("SimpleDuplicateAssert.cs"),
+                Diag(Smell, At(16, 13, 16, 34), "TestMethod1", "16, 18")
+                    .WithAdditionalLocation(At(11, 21, 11, 32))  // method name
+                    .WithAdditionalLocation(At(16, 13, 16, 34))  // 1st assert
+                    .WithAdditionalLocation(At(18, 13, 18, 34))); // 2nd assert
+
+        // Two duplicate assertions followed by a unique assertion.
+        [TestMethod]
+        public Task DuplicateAndNot() =>
+            VerifyAsync(Smell, Source("DuplicateAndNot.cs"),
+                Diag(Smell, At(16, 13, 16, 34), "TestMethod1", "16, 18")
+                    .WithAdditionalLocation(At(11, 21, 11, 32))  // method name
+                    .WithAdditionalLocation(At(16, 13, 16, 34))  // 1st assert
+                    .WithAdditionalLocation(At(18, 13, 18, 34))); // 2nd assert
 
         [TestMethod]
-        public async Task DuplicateAndNot()
-        {
-            //@ duplicate assertoins followed by a unique assertion
-
-            var testFile = @"DuplicateAndNot.cs";
-            var expected = VerifyCS.Diagnostic("DuplicateAssert")
-                .WithSpan(16, 13, 16, 34)//1st assert
-                .WithSpan(11, 21, 11, 32)//method
-                .WithSpan(16, 13, 16, 34)//1st assert
-                .WithSpan(18, 13, 18, 34)//2nd assert
-                .WithArguments("TestMethod1", "16, 18");
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { expected },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task CommentDifference() =>
+            VerifyAsync(Smell, Source("CommentDifference.cs"),
+                Diag(Smell, At(16, 13, 16, 34), "TestMethod1", "16, 18")
+                    .WithAdditionalLocation(At(11, 21, 11, 32))
+                    .WithAdditionalLocation(At(16, 13, 16, 34))
+                    .WithAdditionalLocation(At(18, 13, 18, 70)));
 
         [TestMethod]
-        public async Task CommentDifference()
-        {
-            var testFile = @"CommentDifference.cs";
-            var expected = VerifyCS.Diagnostic("DuplicateAssert")
-                .WithSpan(16, 13, 16, 34)
-                .WithSpan(11, 21, 11, 32)
-                .WithSpan(16, 13, 16, 34)
-                .WithSpan(18, 13, 18, 70)
-                .WithArguments("TestMethod1", "16, 18");
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { expected },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task DifferentArguments() =>
+            VerifyAsync(Smell, Source("DifferentArguments.cs"));
 
         [TestMethod]
-        public async Task DifferentArguments()
-        {
-            var testFile = @"DifferentArguments.cs";
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task DifferentMethods() =>
+            VerifyAsync(Smell, Source("DifferentMethods.cs"));
 
         [TestMethod]
-        public async Task DifferentMethods()
-        {
-            var testFile = @"DifferentMethods.cs";
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task DoubleDiagnostic() =>
+            VerifyAsync(Smell, Source("DoubleDiagnostic.cs"),
+                Diag(Smell, At(16, 13, 16, 34), "TestMethod1", "16, 18")
+                    .WithAdditionalLocation(At(11, 21, 11, 32))  // method name
+                    .WithAdditionalLocation(At(16, 13, 16, 34))  // 1st assert
+                    .WithAdditionalLocation(At(18, 13, 18, 34)), // 2nd assert
+                Diag(Smell, At(20, 13, 20, 46), "TestMethod1", "20, 22")
+                    .WithAdditionalLocation(At(11, 21, 11, 32))
+                    .WithAdditionalLocation(At(20, 13, 20, 46))
+                    .WithAdditionalLocation(At(22, 13, 22, 46)));
 
         [TestMethod]
-        public async Task DoubleDiagnostic()
-        {
-            var testFile = @"DoubleDiagnostic.cs";
-            var expected = VerifyCS.Diagnostic("DuplicateAssert")
-                .WithSpan(16, 13, 16, 34)//1st assert
-                .WithSpan(11, 21, 11, 32)//method
-                .WithSpan(16, 13, 16, 34)//1st assert
-                .WithSpan(18, 13, 18, 34)//2nd assert
-                .WithArguments("TestMethod1", "16, 18");
-            var expected2 = VerifyCS.Diagnostic("DuplicateAssert")
-                .WithSpan(20, 13, 20, 46)
-                .WithSpan(11, 21, 11, 32)
-                .WithSpan(20, 13, 20, 46)
-                .WithSpan(22, 13, 22, 46)
-                .WithArguments("TestMethod1", "20, 22");
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { expected, expected2 },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
-
-        [TestMethod]
-        public async Task WhitespaceDifference()
-        {
-            var testFile = @"WhitespaceDifference.cs";
-            var expected = VerifyCS.Diagnostic("DuplicateAssert")
-                .WithSpan(16, 13, 16, 44)
-                .WithSpan(11, 21, 11, 32)
-                .WithSpan(16, 13, 16, 44)
-                .WithSpan(18, 16, 18, 43)
-                .WithArguments("TestMethod1", "16, 18");
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                ExpectedDiagnostics = { expected },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
-
-
-
+        public Task WhitespaceDifference() =>
+            VerifyAsync(Smell, Source("WhitespaceDifference.cs"),
+                Diag(Smell, At(16, 13, 16, 44), "TestMethod1", "16, 18")
+                    .WithAdditionalLocation(At(11, 21, 11, 32))
+                    .WithAdditionalLocation(At(16, 13, 16, 44))
+                    .WithAdditionalLocation(At(18, 16, 18, 43)));
     }
 }

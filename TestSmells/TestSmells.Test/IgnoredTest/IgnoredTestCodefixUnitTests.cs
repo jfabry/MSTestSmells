@@ -1,106 +1,35 @@
-﻿using Microsoft.CodeAnalysis.Testing;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
+﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Threading.Tasks;
-using VerifyCS = TestSmells.Test.CSharpCodeFixVerifier<
-    TestSmells.Compendium.AnalyzerCompendium,
-    TestSmells.IgnoredTest.IgnoredTestCodeFixProvider>;
-using TestReading;
+using static TestSmells.Test.SmellVerifier;
+using IgnoredTestCodeFix = TestSmells.IgnoredTest.IgnoredTestCodeFixProvider;
 
 namespace TestSmells.Test.IgnoredTest
 {
     [TestClass]
     public class IgnoredTestCodefixUnitTests
-
     {
+        private const string Smell = "IgnoredTest";
 
-        private readonly ReferenceAssemblies UnitTestingAssembly = TestSmellReferenceAssembly.Assemblies();
-
-        private readonly TestReader testReader = new TestReader("IgnoredTest", "Corpus");
-
-        private readonly (string filename, string content) ExcludeOtherCompendiumDiagnostics = TestOptions.EnableSingleDiagnosticForCompendium("IgnoredTest");
-
-        //No diagnostics expected to show up
-        [TestMethod]
-        public async Task EmptyProgram()
-        {
-            var test = @"";
-
-            await VerifyCS.VerifyAnalyzerAsync(test);
-        }
-
-
+        private static string Source(string file) => Corpus.Read(Smell, file);
 
         [TestMethod]
-        public async Task SimpleIgnoredTest()
-        {
-            var testFile = @"SimpleIgnoredTest.cs";
-            var fixedFile = @"SimpleIgnoredTestFixed.cs";
-            var expected = VerifyCS.Diagnostic("IgnoredTest").WithSpan(11, 10, 11, 16).WithArguments("TestMethod1");
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                FixedCode = testReader.ReadTest(fixedFile),
-                ExpectedDiagnostics = { expected },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task SimpleIgnoredTest() =>
+            VerifyFixAsync<IgnoredTestCodeFix>(Smell, Source("SimpleIgnoredTest.cs"), Source("SimpleIgnoredTestFixed.cs"),
+                Diag(Smell, At(11, 10, 11, 16), "TestMethod1"));
 
         [TestMethod]
-        public async Task IgnoredTestInListFirst()
-        {
-            var testFile = @"IgnoredTestInListFirst.cs";
-            var fixedFile = @"IgnoredTestInListFirstFixed.cs";
-
-            var expected = VerifyCS.Diagnostic("IgnoredTest").WithSpan(10, 10, 10, 16).WithArguments("TestMethod1");
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                FixedCode = testReader.ReadTest(fixedFile),
-                ExpectedDiagnostics = { expected },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task IgnoredTestInListFirst() =>
+            VerifyFixAsync<IgnoredTestCodeFix>(Smell, Source("IgnoredTestInListFirst.cs"), Source("IgnoredTestInListFirstFixed.cs"),
+                Diag(Smell, At(10, 10, 10, 16), "TestMethod1"));
 
         [TestMethod]
-        public async Task IgnoredTestInListLast()
-        {
-            var testFile = @"IgnoredTestInListLast.cs";
-            var fixedFile = @"IgnoredTestInListLastFixed.cs";
-
-            var expected = VerifyCS.Diagnostic("IgnoredTest").WithSpan(10, 22, 10, 28).WithArguments("TestMethod1");
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                FixedCode = testReader.ReadTest(fixedFile),
-                ExpectedDiagnostics = { expected },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task IgnoredTestInListLast() =>
+            VerifyFixAsync<IgnoredTestCodeFix>(Smell, Source("IgnoredTestInListLast.cs"), Source("IgnoredTestInListLastFixed.cs"),
+                Diag(Smell, At(10, 22, 10, 28), "TestMethod1"));
 
         [TestMethod]
-        public async Task IgnoredTestInListMiddle()
-        {
-            var testFile = @"IgnoredTestInListMiddle.cs";
-            var fixedFile = @"IgnoredTestInListMiddleFixed.cs";
-
-            var expected = VerifyCS.Diagnostic("IgnoredTest").WithSpan(10, 22, 10, 28).WithArguments("TestMethod1");
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                FixedCode = testReader.ReadTest(fixedFile),
-                ExpectedDiagnostics = { expected },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
-
-
+        public Task IgnoredTestInListMiddle() =>
+            VerifyFixAsync<IgnoredTestCodeFix>(Smell, Source("IgnoredTestInListMiddle.cs"), Source("IgnoredTestInListMiddleFixed.cs"),
+                Diag(Smell, At(10, 22, 10, 28), "TestMethod1"));
     }
 }

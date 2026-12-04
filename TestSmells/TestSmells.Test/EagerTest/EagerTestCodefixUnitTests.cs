@@ -1,128 +1,50 @@
-﻿using Microsoft.CodeAnalysis.Testing;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
+﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Threading.Tasks;
-using VerifyCS = TestSmells.Test.CSharpCodeFixVerifier<
-    TestSmells.Compendium.AnalyzerCompendium,
-    TestSmells.EagerTest.EagerTestCodeFixProvider>;
-using TestReading;
+using static TestSmells.Test.SmellVerifier;
+using EagerTestCodeFix = TestSmells.EagerTest.EagerTestCodeFixProvider;
 
 namespace TestSmells.Test.EagerTest
 {
     [TestClass]
     public class EagerTestCodefixUnitTests
-
     {
+        private const string Smell = "EagerTest";
 
-        private readonly ReferenceAssemblies UnitTestingAssembly = TestSmellReferenceAssembly.Assemblies();
+        private static string Source(string file) => Corpus.Read(Smell, file);
 
-        private readonly TestReader testReader = new TestReader("EagerTest", "Corpus");
-
-        private readonly (string filename, string content) ExcludeOtherCompendiumDiagnostics = TestOptions.EnableSingleDiagnosticForCompendium("EagerTest");
-
-        //No diagnostics expected to show up
-        [TestMethod]
-        public async Task EmptyProgram()
-        {
-            var test = @"";
-             
-            await VerifyCS.VerifyAnalyzerAsync(test);
-        }
-
-
+        // In every diagnostic below: the primary location is the test method's name; the additional locations are the
+        // test method's name again, then each assertion.
 
         [TestMethod]
-        public async Task SimpleEagerTest()
-        {
-            var testFile = @"SimpleEagerTest.cs";
-            var fixedFile = @"SimpleEagerTestFixed.cs";
-
-            var expected = VerifyCS.Diagnostic("EagerTest")
-                .WithSpan(10, 21, 10, 32)
-                .WithSpan(10, 21, 10, 32)
-                .WithSpan(15, 13, 15, 41)
-                .WithSpan(16, 13, 16, 39)
-                .WithArguments("TestMethod1", "Contains, Equals");
-            ;
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                FixedCode = testReader.ReadTest(fixedFile),
-                ExpectedDiagnostics = { expected },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task SimpleEagerTest() =>
+            VerifyFixAsync<EagerTestCodeFix>(Smell, Source("SimpleEagerTest.cs"), Source("SimpleEagerTestFixed.cs"),
+                Diag(Smell, At(10, 21, 10, 32), "TestMethod1", "Contains, Equals")
+                    .WithAdditionalLocation(At(10, 21, 10, 32))  // method name
+                    .WithAdditionalLocation(At(15, 13, 15, 41))  // 1st assert
+                    .WithAdditionalLocation(At(16, 13, 16, 39))); // 2nd assert
 
         [TestMethod]
-        public async Task LocalVarEagerTest()
-        {
-            var testFile = @"LocalVarEagerTest.cs";
-            var fixedFile = @"LocalVarEagerTestFixed.cs";
-
-            var expected = VerifyCS.Diagnostic("EagerTest")
-                .WithSpan(10, 21, 10, 32) //Method Declaration
-                .WithSpan(10, 21, 10, 32) //Method Declaration
-                .WithSpan(18, 13, 18, 31) //First Assert
-                .WithSpan(19, 13, 19, 31) //Second Assert
-                .WithArguments("TestMethod1", "Contains, Equals");
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                FixedCode = testReader.ReadTest(fixedFile),
-                ExpectedDiagnostics = { expected },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task LocalVarEagerTest() =>
+            VerifyFixAsync<EagerTestCodeFix>(Smell, Source("LocalVarEagerTest.cs"), Source("LocalVarEagerTestFixed.cs"),
+                Diag(Smell, At(10, 21, 10, 32), "TestMethod1", "Contains, Equals")
+                    .WithAdditionalLocation(At(10, 21, 10, 32))  // method name
+                    .WithAdditionalLocation(At(18, 13, 18, 31))  // 1st assert
+                    .WithAdditionalLocation(At(19, 13, 19, 31))); // 2nd assert
 
         [TestMethod]
-        public async Task MultipleArguments()
-        {
-            var testFile = @"MultipleArguments.cs";
-            var fixedFile = @"MultipleArgumentsFixed.cs";
-
-            var expected = VerifyCS.Diagnostic("EagerTest")
-                .WithSpan(10, 21, 10, 32)
-                .WithSpan(10, 21, 10, 32)
-                .WithSpan(16, 13, 16, 67)
-                .WithSpan(17, 13, 17, 64)
-                .WithArguments("TestMethod1", "Contains, Equals");
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                FixedCode = testReader.ReadTest(fixedFile),
-                ExpectedDiagnostics = { expected },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
+        public Task MultipleArguments() =>
+            VerifyFixAsync<EagerTestCodeFix>(Smell, Source("MultipleArguments.cs"), Source("MultipleArgumentsFixed.cs"),
+                Diag(Smell, At(10, 21, 10, 32), "TestMethod1", "Contains, Equals")
+                    .WithAdditionalLocation(At(10, 21, 10, 32))  // method name
+                    .WithAdditionalLocation(At(16, 13, 16, 67))  // 1st assert
+                    .WithAdditionalLocation(At(17, 13, 17, 64))); // 2nd assert
 
         [TestMethod]
-        public async Task LocalVarEagerTestTrivia()
-        {
-            var testFile = @"LocalVarEagerTestTrivia.cs";
-            var fixedFile = @"LocalVarEagerTestTriviaFixed.cs";
-
-            var expected = VerifyCS.Diagnostic("EagerTest")
-                .WithSpan(10, 21, 10, 32)
-                .WithSpan(10, 21, 10, 32)
-                .WithSpan(18, 13, 18, 36)
-                .WithSpan(19, 13, 19, 31)
-                .WithArguments("TestMethod1", "Contains, Equals");
-            var test = new VerifyCS.Test
-            {
-                TestCode = testReader.ReadTest(testFile),
-                FixedCode = testReader.ReadTest(fixedFile),
-                ExpectedDiagnostics = { expected },
-                ReferenceAssemblies = UnitTestingAssembly
-            };
-            test.TestState.AnalyzerConfigFiles.Add(ExcludeOtherCompendiumDiagnostics);
-            await test.RunAsync();
-        }
-
-
+        public Task LocalVarEagerTestTrivia() =>
+            VerifyFixAsync<EagerTestCodeFix>(Smell, Source("LocalVarEagerTestTrivia.cs"), Source("LocalVarEagerTestTriviaFixed.cs"),
+                Diag(Smell, At(10, 21, 10, 32), "TestMethod1", "Contains, Equals")
+                    .WithAdditionalLocation(At(10, 21, 10, 32))  // method name
+                    .WithAdditionalLocation(At(18, 13, 18, 36))  // 1st assert
+                    .WithAdditionalLocation(At(19, 13, 19, 31))); // 2nd assert
     }
 }

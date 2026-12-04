@@ -150,7 +150,7 @@ added back explicitly.
 ```bash
 dotnet build TestSmells/TestSmells.Test/TestSmells.Test.csproj     # analyzers + code fixes + tests (verified: 0 errors)
 dotnet build TestSmells.Console/TestSmells.Console.csproj          # CLI (verified: 0 errors)
-dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj     # full suite: 287 tests, ~30 s
+dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj     # full suite: 272 tests, ~30 s
 dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj --filter "FullyQualifiedName~EagerTest"
 dotnet run --project TestSmells.Console -- -s <path\to\solution.sln> -o out.csv -m methods.csv
 ```
@@ -168,19 +168,27 @@ nuget.org source still applies).
   `Corpus/AreEqual/<TypeA><TypeB>[L].cs`).
 - **Corpus files are excluded from compilation** by three glob entries in `TestSmells.Test.csproj` (`Compile`/`EmbeddedResource`/`None` `Remove="**\Corpus\**"`).
   Any directory named `Corpus` is covered automatically, so a new smell folder needs no csproj change.
-- `TestReader` (namespace `TestReading`) reads corpus files at runtime relative to the *project directory*, computed as
-  three levels above `Environment.CurrentDirectory` (`bin/Debug/<tfm>`). Usage: `new TestReader("EagerTest", "Corpus").ReadTest("Foo.cs")`.
-  Fixed-code expectations use a sibling `FooFixed.cs`.
-- Typical analyzer test: `VerifyCS = CSharpAnalyzerVerifier<AnalyzerCompendium>`; build a `VerifyCS.Test` with
-  `TestCode`, `ExpectedDiagnostics` (`VerifyCS.Diagnostic("EagerTest").WithSpan(...).WithArguments(...)` — extra `WithSpan` calls
-  are the diagnostic's additional locations), `ReferenceAssemblies = TestSmellReferenceAssembly.Assemblies()` (net10.0 ref pack + MSTest
-  3.1.1), then `test.TestState.AnalyzerConfigFiles.Add(TestOptions.EnableSingleDiagnosticForCompendium("<Smell>"))` so
-  only the smell under test is on (all other Compendium IDs set to `none`). That `.editorconfig` is **generated from
-  `new AnalyzerCompendium().SupportedDiagnostics`**, so a newly added smell is covered automatically, and an unknown ID throws (catches typos).
-  `GeneralFixture` is not part of it (standalone analyzer, tested with its own verifier alias and no editorconfig).
+- **`SmellVerifier.cs`** is the helper the tests use (`using static TestSmells.Test.SmellVerifier;`). A test is one expression:
+  `VerifyAsync(Smell, Source("Foo.cs"), Diag(Smell, At(16, 13, 16, 31), "TestMethod1"))`, where `Smell` is a `const string` per test class and
+  `Source(file)` is a one-line helper over `Corpus.Read(Smell, ...)` (reads `<Smell>/Corpus/...`; it finds the project directory by walking up from the
+  build output to `TestSmells.Test.csproj`). Members: `At(...)` (1-based lines/columns, exclusive end column), `Diag(smell, location, messageArguments...)`
+  (chain `.WithAdditionalLocation(...)` for `Diagnostic.AdditionalLocations`, as EagerTest and DuplicateAssert have), `VerifyAsync`, `VerifyWithOptionsAsync`
+  (extra `.editorconfig` lines), `VerifyFixAsync<TCodeFix>` (code fixes: the `...Fixed.cs` corpus file is the expected result), `VerifyStandaloneAsync<TAnalyzer>`
+  (GeneralFixture) and `VerifyEmptyProgramAsync<TAnalyzer>` (smoke test). All of it is XML-documented for IntelliSense; what a smell's message
+  arguments are is defined by its `AnalyzerMessageFormat` in `Resources.resx`.
+  The helper compiles against `TestSmellReferenceAssembly.Assemblies()` (net10.0 ref pack + MSTest 3.1.1) and runs the `AnalyzerCompendium` with
+  `TestOptions.EnableSingleDiagnosticForCompendium("<Smell>")`, so only the smell under test is on (all other Compendium IDs set to `none`). That
+  `.editorconfig` is **generated from `new AnalyzerCompendium().SupportedDiagnostics`**, so a newly added smell is covered automatically, and an unknown ID throws
+  (catches typos). `GeneralFixture` is not part of it (standalone analyzer: `VerifyStandaloneAsync`, no editorconfig).
+  `Diag` builds the expected result from the analyzer's rule (as the framework's own `Diagnostic(id)` does), so the framework compares the *formatted message
+  text*: an argument the message template does not use is not checked (MysteryGuest passes the read method's name as an unused `{1}`, which the tests leave out).
   Line/column spans in expectations are tied to corpus file layout — editing a corpus file shifts them.
-- Code-fix tests use `CSharpCodeFixVerifier<Analyzer, CodeFixProvider>` and `FixedCode`.
-- `Verifiers/` contains the C# analyzer and code-fix verifier wrappers (stock Roslyn analyzer-template boilerplate). They use the framework's
+- `EmptyProgramUnitTests` is the one "empty program" smoke test for all Compendium smells (they share one analyzer; it runs without an MSTest reference, so it only
+  exercises the early exit). `GeneralFixtureUnitTests.EmptyProgram` covers the standalone analyzer.
+- **Not yet converted:** the five matrix classes (`MagicNumberAreEqual/AreNotEqualUnitTests`, `AssertionRouletteAssert/CollectionAssert/StringAssertUnitTest`)
+  still use the older style: `TestReader` (namespace `TestReading`; computes the project directory as three levels above `Environment.CurrentDirectory`) and a
+  `VerifyCS = CSharpAnalyzerVerifier<AnalyzerCompendium>` alias with `new VerifyCS.Test { ... }`. Once they are gone, `TestReader` and `Verifiers/` can be deleted.
+- `Verifiers/` (now used only by those five classes) contains the C# analyzer and code-fix verifier wrappers (stock Roslyn analyzer-template boilerplate). They use the framework's
   `DefaultVerifier`, which needs no MSTest-specific package; a failing expectation throws `InvalidOperationException`, which MSTest reports as a failed test.
   The unused VB and code-refactoring variants were removed, and the wrappers only keep the members the tests actually call (`Diagnostic()`,
   `Diagnostic(string)`, `VerifyAnalyzerAsync`); there is no nullable-warnings transform since the corpus never uses nullable annotations.
@@ -194,7 +202,7 @@ nuget.org source still applies).
 2. Expose `internal static DiagnosticDescriptor Rule` and the registration/analysis method; add the rule to `ListOfDiagnostics()` and register it in
    `AnalyzerCompendium` inside the test-method symbol-start action.
 3. Optional fix: add `<Smell>/…CodeFixProvider.cs` + `CodeFixResources.resx` in `TestSmells.CodeFixes` (and csproj entries).
-4. Tests: `TestSmells.Test/<Smell>/…UnitTests.cs` and a `Corpus/` folder (no csproj or `TestOptions` change is needed).
+4. Tests: `TestSmells.Test/<Smell>/…UnitTests.cs` written with `SmellVerifier` (see Test architecture) and a `Corpus/` folder (no csproj or `TestOptions` change is needed).
 5. Update `README.md` tables.
 
 ## Conventions & gotchas
