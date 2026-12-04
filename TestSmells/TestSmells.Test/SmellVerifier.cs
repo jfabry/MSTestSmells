@@ -9,7 +9,6 @@ using Microsoft.CodeAnalysis.CSharp.Testing;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Testing;
 using TestSmells.Compendium;
-using GeneralFixtureAnalyzer = TestSmells.GeneralFixture.GeneralFixtureAnalyzer;
 
 namespace TestSmells.Test
 {
@@ -42,12 +41,10 @@ namespace TestSmells.Test
     {
         private static readonly ReferenceAssemblies Assemblies = TestSmellReferenceAssembly.Assemblies();
 
-        // The rules of every analyzer the tests run, by smell ID. Expected diagnostics are built from the rule itself (as the framework's own
+        // The Compendium's rules, by smell ID. Expected diagnostics are built from the rule itself (as the framework's own
         // Diagnostic(id) does), which makes the framework compare the formatted message text, and makes a mistyped smell ID fail fast.
         private static readonly Dictionary<string, DiagnosticDescriptor> Descriptors =
-            new AnalyzerCompendium().SupportedDiagnostics
-                .Concat(new GeneralFixtureAnalyzer().SupportedDiagnostics)
-                .ToDictionary(descriptor => descriptor.Id);
+            new AnalyzerCompendium().SupportedDiagnostics.ToDictionary(descriptor => descriptor.Id);
 
         /// <summary>
         /// Builds a <see cref="SourceSpan"/>: the range of the test's source text that a diagnostic is expected to point at.
@@ -85,7 +82,7 @@ namespace TestSmells.Test
         {
             if (!Descriptors.TryGetValue(smell, out var descriptor))
             {
-                throw new ArgumentException($"'{smell}' is not a smell of the AnalyzerCompendium or GeneralFixture. Known: {string.Join(", ", Descriptors.Keys)}", nameof(smell));
+                throw new ArgumentException($"'{smell}' is not a smell of the AnalyzerCompendium. Known: {string.Join(", ", Descriptors.Keys)}", nameof(smell));
             }
 
             return new DiagnosticResult(descriptor)
@@ -157,25 +154,6 @@ namespace TestSmells.Test
                 ReferenceAssemblies = Assemblies,
             };
             test.TestState.AnalyzerConfigFiles.Add(TestOptions.EnableSingleDiagnosticForCompendium(smell));
-            test.ExpectedDiagnostics.AddRange(expected);
-            await test.RunAsync();
-        }
-
-        /// <summary>
-        /// Like <see cref="VerifyAsync"/>, for an analyzer that is <b>not</b> part of the <see cref="AnalyzerCompendium"/>
-        /// (today only <c>GeneralFixtureAnalyzer</c>). There is no <c>.editorconfig</c>: the analyzer runs on its own with its default settings.
-        /// </summary>
-        /// <typeparam name="TAnalyzer">The standalone analyzer under test.</typeparam>
-        /// <param name="source">The C# source to analyze.</param>
-        /// <param name="expected">The diagnostics that must be reported, built with <see cref="Diag"/>. Leave empty when nothing must be reported.</param>
-        public static async Task VerifyStandaloneAsync<TAnalyzer>(string source, params DiagnosticResult[] expected)
-            where TAnalyzer : DiagnosticAnalyzer, new()
-        {
-            var test = new CSharpAnalyzerTest<TAnalyzer, DefaultVerifier>
-            {
-                TestCode = source,
-                ReferenceAssemblies = Assemblies,
-            };
             test.ExpectedDiagnostics.AddRange(expected);
             await test.RunAsync();
         }

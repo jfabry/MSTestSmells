@@ -11,11 +11,10 @@ namespace TestSmells.Test
         /// smell named by <paramref name="diagnosticName"/> and switches every other <c>AnalyzerCompendium</c> smell off.
         /// </summary>
         /// <remarks>
-        /// All smells except <c>GeneralFixture</c> run inside the single <c>AnalyzerCompendium</c> analyzer, so a test that
+        /// All smells run inside the single <c>AnalyzerCompendium</c> analyzer, so a test that
         /// targets one smell would otherwise also get diagnostics from all the others and fail with unexpected results.
         /// The list of smells is read from the analyzer's own <c>SupportedDiagnostics</c>, so a newly added smell is covered
         /// automatically. An unknown <paramref name="diagnosticName"/> throws, which catches typos.
-        /// <c>GeneralFixture</c> is intentionally not covered: it is a standalone analyzer that the Compendium tests never load.
         /// </remarks>
         /// <param name="diagnosticName">The diagnostic ID to keep enabled, e.g. <c>"MagicNumber"</c>.</param>
         public static (string filename, string content) EnableSingleDiagnosticForCompendium(string diagnosticName)

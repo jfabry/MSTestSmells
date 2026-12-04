@@ -4,14 +4,11 @@ using Microsoft.CodeAnalysis.Operations;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
-using System.Security.Cryptography.X509Certificates;
 
-namespace TestSmells.GeneralFixture
+namespace TestSmells.Compendium.GeneralFixture
 {
-    [DiagnosticAnalyzer(LanguageNames.CSharp)]
-    public class GeneralFixtureAnalyzer : DiagnosticAnalyzer
+    public class GeneralFixtureAnalyzer
     {
         public const string DiagnosticId = "GeneralFixture";
 
@@ -21,30 +18,14 @@ namespace TestSmells.GeneralFixture
         private static readonly LocalizableString Description = new LocalizableResourceString(nameof(Resources.AnalyzerDescription), Resources.ResourceManager, typeof(Resources));
         private const string Category = "Test Smells";
 
-        private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(DiagnosticId, Title, MessageFormat, Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, description: Description);
-
-        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get { return ImmutableArray.Create(Rule); } }
+        internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(DiagnosticId, Title, MessageFormat, Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, description: Description);
 
 
-        public override void Initialize(AnalysisContext context)
+        // Unlike the other smells this one works per test class (not per test method), so it registers on the compilation, not on a method's symbol start.
+        internal static void RegisterClassAnalysis(CompilationStartAnalysisContext context, INamedTypeSymbol testClassAttr, INamedTypeSymbol testMethodAttr)
         {
-            context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
-            context.EnableConcurrentExecution();
-            context.RegisterCompilationStartAction(GetTestAttributes);
-        }
-
-        private void GetTestAttributes(CompilationStartAnalysisContext context)
-        {
-            // Get the attribute object from the compilation
-            var testClassAttr = context.Compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.TestClassAttribute");
-            if (testClassAttr is null) { return; }
             var initTestMethodAttr = context.Compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.TestInitializeAttribute");
             if (initTestMethodAttr is null) { return; }
-            var testMethodAttr = context.Compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttribute");
-            if (testMethodAttr is null) { return; }
-
-
-
 
             var analyzeClass = AnalyzeClassSymbol(testClassAttr, initTestMethodAttr, testMethodAttr);
 

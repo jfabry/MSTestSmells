@@ -30,10 +30,11 @@ add or change a smell, a fix or a CLI option.
 
 ### Analyzer project (`TestSmells/TestSmells`)
 
-- `Compendium/AnalyzerCompendium.cs` — the **single registered `DiagnosticAnalyzer`** for 13 of the 14 smells.
+- `Compendium/AnalyzerCompendium.cs` — the **single registered `DiagnosticAnalyzer`** for all 14 smells.
   `CompilationStartAction` resolves the MSTest/`System` symbols (bails out if MSTest isn't referenced), then a
   `RegisterSymbolStartAction` over `SymbolKind.Method` filters to `[TestMethod]` methods inside `[TestClass]`
-  classes and wires each smell. `IgnoredTest` is the exception: it is a plain `RegisterSymbolAction`.
+  classes and wires each smell. Two smells are the exception: `IgnoredTest` is a plain `RegisterSymbolAction`, and
+  `GeneralFixture` works per test class (see below).
 - `Compendium/<Smell>/<Smell>Analyzer.cs` — **not** `DiagnosticAnalyzer` subclasses. Each is a static helper class with a
   `DiagnosticId` const, a `Rule` (`internal static`, category `"Test Smells"`, default severity Warning), and
   either `RegisterOperationActions`, `AnalyzeXxx(...)` factories returning `Action<…Context>`, or
@@ -42,9 +43,12 @@ add or change a smell, a fix or a CLI option.
   Each rule must also be added to `AnalyzerCompendium.ListOfDiagnostics()` or it won't be reportable.
 - `Compendium/<Smell>/Resources.resx` (+ generated `Resources.Designer.cs`) — `AnalyzerTitle`,
   `AnalyzerMessageFormat`, `AnalyzerDescription`. Format-string args must match what `Diagnostic.Create` passes.
-- `GeneralFixture/GeneralFixtureAnalyzer.cs` — the one smell that is a **standalone `[DiagnosticAnalyzer]`**
-  (outside the Compendium, registered separately in the Console and tests). It works per `[TestClass]` using
-  `[TestInitialize]` field assignments vs. field references in each test.
+- `Compendium/GeneralFixture/GeneralFixtureAnalyzer.cs` — the one smell that works per `[TestClass]` instead of per test method:
+  `RegisterClassAnalysis` (called from `CompilationAction`, right after the `TestClass`/`TestMethod` lookups and before the
+  `Ignore`/`Thread` checks, so it doesn't depend on them) registers a `RegisterSymbolStartAction` over `SymbolKind.NamedType`, compares
+  `[TestInitialize]` field assignments with the field references in each test, and reports in `RegisterSymbolEndAction`. It resolves
+  `TestInitializeAttribute` itself and just skips the smell if it is missing. (Until the merge into the Compendium it was a
+  standalone `[DiagnosticAnalyzer]`; there is no known reason it was separate.)
 - `Utils.cs` (`TestUtils`) — shared helpers: `AssertionMethodNames` (Assert/CollectionAssert/StringAssert method names),
   `GetAssertionMethodSymbols`, `MethodIsInList`, `TestMethodInTestClass`, `AttributeIsInSymbol`, `GetBlockOperation`,
   `CollectAssertions`, and `MethodNameProperty`/`ImmProperty` helpers.
@@ -87,7 +91,7 @@ transitive 9.0.6 from the Roslyn testing packages. `dotnet list TestSmells.sln p
 ### Console tool (`TestSmells.Console`)
 
 `Program.cs` flow: parse args → `MSBuildLocator.RegisterDefaults()` → open solution → compile every project →
-run `new AnalyzerCompendium()` + `new GeneralFixtureAnalyzer()` via `compilation.WithAnalyzers(...)` →
+run `new AnalyzerCompendium()` via `compilation.WithAnalyzers(...)` →
 filter by severity config (`AD0001` analyzer-exception diagnostics are printed in red and excluded) → print per-project
 summary → CSV outputs. Projects that don't reference MSTest are reported as "Project has no tests".
 CSV rows are tab-separated (`DiagnosticCSVFormatter`, `Printer`). Options (`ConsoleProgramOptions.cs`):
@@ -173,18 +177,18 @@ nuget.org source still applies).
   `Source(file)` is a one-line helper over `Corpus.Read(Smell, ...)` (reads `<Smell>/Corpus/...`; it finds the project directory by walking up from the
   build output to `TestSmells.Test.csproj`). Members: `At(...)` (1-based lines/columns, exclusive end column), `Diag(smell, location, messageArguments...)`
   (chain `.WithAdditionalLocation(...)` for `Diagnostic.AdditionalLocations`, as EagerTest and DuplicateAssert have), `VerifyAsync`, `VerifyWithOptionsAsync`
-  (extra `.editorconfig` lines), `VerifyFixAsync<TCodeFix>` (code fixes: the `...Fixed.cs` corpus file is the expected result), `VerifyStandaloneAsync<TAnalyzer>`
-  (GeneralFixture) and `VerifyEmptyProgramAsync<TAnalyzer>` (smoke test). All of it is XML-documented for IntelliSense; what a smell's message
+  (extra `.editorconfig` lines), `VerifyFixAsync<TCodeFix>` (code fixes: the `...Fixed.cs` corpus file is the expected result) and
+  `VerifyEmptyProgramAsync<TAnalyzer>` (smoke test). All of it is XML-documented for IntelliSense; what a smell's message
   arguments are is defined by its `AnalyzerMessageFormat` in `Resources.resx`.
   The helper compiles against `TestSmellReferenceAssembly.Assemblies()` (net10.0 ref pack + MSTest 3.1.1) and runs the `AnalyzerCompendium` with
   `TestOptions.EnableSingleDiagnosticForCompendium("<Smell>")`, so only the smell under test is on (all other Compendium IDs set to `none`). That
   `.editorconfig` is **generated from `new AnalyzerCompendium().SupportedDiagnostics`**, so a newly added smell is covered automatically, and an unknown ID throws
-  (catches typos). `GeneralFixture` is not part of it (standalone analyzer: `VerifyStandaloneAsync`, no editorconfig).
+  (catches typos).
   `Diag` builds the expected result from the analyzer's rule (as the framework's own `Diagnostic(id)` does), so the framework compares the *formatted message
   text*: an argument the message template does not use is not checked (MysteryGuest passes the read method's name as an unused `{1}`, which the tests leave out).
   Line/column spans in expectations are tied to corpus file layout — editing a corpus file shifts them.
-- `EmptyProgramUnitTests` is the one "empty program" smoke test for all Compendium smells (they share one analyzer; it runs without an MSTest reference, so it only
-  exercises the early exit). `GeneralFixtureUnitTests.EmptyProgram` covers the standalone analyzer.
+- `EmptyProgramUnitTests` is the one "empty program" smoke test for all smells (they share one analyzer; it runs without an MSTest reference, so it only
+  exercises the early exit).
 - **Not yet converted:** the five matrix classes (`MagicNumberAreEqual/AreNotEqualUnitTests`, `AssertionRouletteAssert/CollectionAssert/StringAssertUnitTest`)
   still use the older style: `TestReader` (namespace `TestReading`; computes the project directory as three levels above `Environment.CurrentDirectory`) and a
   `VerifyCS = CSharpAnalyzerVerifier<AnalyzerCompendium>` alias with `new VerifyCS.Test { ... }`. Once they are gone, `TestReader` and `Verifiers/` can be deleted.

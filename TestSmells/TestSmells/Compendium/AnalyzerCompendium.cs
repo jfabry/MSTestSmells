@@ -20,6 +20,7 @@ using TestSmells.Compendium.DuplicateAssert;
 using TestSmells.Compendium.UnknownTest;
 using TestSmells.Compendium.EagerTest;
 using TestSmells.Compendium.ObviousFail;
+using TestSmells.Compendium.GeneralFixture;
 
 namespace TestSmells.Compendium
 {
@@ -46,6 +47,7 @@ namespace TestSmells.Compendium
                 UnknownTestAnalyzer.Rule,
                 EagerTestAnalyzer.Rule,
                 ObviousFailAnalyzer.Rule,
+                GeneralFixtureAnalyzer.Rule,
             };
             return ImmutableArray.Create(Rules);
         }
@@ -66,6 +68,9 @@ namespace TestSmells.Compendium
             var testMethodAttr = compilationContext.Compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttribute");
             if (testMethodAttr is null) { return; }
 
+            // General Fixture works per test class, not per test method, so it has its own registration.
+            // It comes before the checks below so that it does not depend on them.
+            GeneralFixtureAnalyzer.RegisterClassAnalysis(compilationContext, testClassAttr, testMethodAttr);
 
             var ignoreAttr = compilationContext.Compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.IgnoreAttribute");
             if (ignoreAttr is null) { return; }

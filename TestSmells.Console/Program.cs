@@ -285,9 +285,6 @@ namespace TestSmells.Console
                 //Duplicate Assert
                 //Unknown Test
                 new Compendium.AnalyzerCompendium(),
-
-                new GeneralFixture.GeneralFixtureAnalyzer(),
-
             };
             return ImmutableArray.Create(a);
         }

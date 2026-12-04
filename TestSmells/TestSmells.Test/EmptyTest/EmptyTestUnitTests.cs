@@ -26,6 +26,11 @@ namespace TestSmells.Test.EmptyTest
         public Task NotEmptyTestNotReported() =>
             VerifyAsync(Smell, Source("TestNotEmpty.cs"));
 
+        // A test whose body is an expression (`=> ...`) has no block, but it does something, so it is not empty.
+        [TestMethod]
+        public Task ExpressionBodiedTestNotReported() =>
+            VerifyAsync(Smell, Source("TestNotEmptyExpressionBody.cs"));
+
         [TestMethod]
         public Task EmptyMethodNotTestMethodNotReported() =>
             VerifyAsync(Smell, Source("NotTestMethod.cs"));
