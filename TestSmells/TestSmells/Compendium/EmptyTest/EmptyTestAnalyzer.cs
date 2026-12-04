@@ -23,7 +23,8 @@ namespace TestSmells.Compendium.EmptyTest
         internal static void AnalyzeMethodBodyOperation(OperationAnalysisContext context)
         {
             var body = (IMethodBodyOperation)context.Operation;
-            if (body.BlockBody.Descendants().Count() == 0)//if the method body has no operations, it is empty
+            // A method with an expression body (`=> ...`) has no block body and is never empty.
+            if (body.BlockBody is { } block && !block.Descendants().Any())//if the method body has no operations, it is empty
             {
                 var methodSymbol = context.ContainingSymbol;
                 var diagnostic = Diagnostic.Create(Rule, methodSymbol.Locations.First(), properties: TestUtils.MethodNameProperty(context), methodSymbol.Name);
