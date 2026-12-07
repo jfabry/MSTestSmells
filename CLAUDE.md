@@ -24,6 +24,7 @@ add or change a smell, a fix or a CLI option.
 | `TestSmells/TestSmells` | netstandard2.0 | **Analyzers.** Roslyn **5.6.0** (+ `Microsoft.CodeAnalysis.Analyzers` 5.3.0, the minimum Roslyn 5.6 requires), `EnforceExtendedAnalyzerRules=true`. |
 | `TestSmells/TestSmells.CodeFixes` | netstandard2.0 | **Code fix providers.** References the analyzer project (uses each analyzer's `DiagnosticId`). `RootNamespace` is `TestSmells`. |
 | `TestSmells/TestSmells.Test` | net10.0 | MSTest 3.1.1 + `Microsoft.CodeAnalysis.CSharp.{Analyzer,CodeFix}.Testing` 1.1.4 (the `.MSTest` variants are deprecated). |
+| `TestSmells/TestSmells.TestCorpus` | net10.0 | The C# input files ("corpus") the tests analyze, one folder per smell. **Nothing is compiled or run here**: the files are listed as `None` items so they show up in Solution Explorer (see Test architecture). |
 | `TestSmells/TestSmells.Package` | netstandard2.0 | Packs both DLLs into `analyzers/dotnet/cs` (`GeneratePackageOnBuild`, id `TestSmells`, v2.0.0). |
 | `TestSmells/TestSmells.Vsix` | net472 | VSIX wrapper, targets Visual Studio **18.12+** (amd64, `[18.12,19.0)`); built with Visual Studio's MSBuild, not `dotnet build` (see Build & test). |
 | `TestSmells.Console` | net10.0 | CLI (`CommandLineParser`, `Microsoft.Build.Locator`, `Workspaces.MSBuild`). References analyzer project only. |
@@ -166,16 +167,19 @@ nuget.org source still applies).
 
 ## Test architecture (`TestSmells.Test`)
 
-- One folder per smell: `<Smell>UnitTests.cs` (analyzer), optionally `<Smell>CodefixUnitTests.cs`, plus a `Corpus/`
-  directory of real `.cs` input files. `AssertionRoulette` and `MagicNumber` are split into several test classes
-  and have large generated-looking corpora (`Corpus/<Assert|CollectionAssert|StringAssert>/<Method>/{MessageBoth,NoMessageBoth}.cs`,
-  `Corpus/AreEqual/<TypeA><TypeB>[L].cs`).
-- **Corpus files are excluded from compilation** by three glob entries in `TestSmells.Test.csproj` (`Compile`/`EmbeddedResource`/`None` `Remove="**\Corpus\**"`).
-  Any directory named `Corpus` is covered automatically, so a new smell folder needs no csproj change.
+- One folder per smell in the test project: `<Smell>UnitTests.cs` (analyzer), optionally `<Smell>CodefixUnitTests.cs`. The real `.cs` input files
+  ("corpus") are **not** in this project but in the sibling project `TestSmells/TestSmells.TestCorpus`, in a folder of the same name per smell
+  (`TestSmells.TestCorpus/<Smell>/...`). `AssertionRoulette` and `MagicNumber` are split into several test classes
+  and have large generated-looking corpora (`AssertionRoulette/<Assert|CollectionAssert|StringAssert>/<Method>/{MessageBoth,NoMessageBoth}.cs`,
+  `MagicNumber/AreEqual/<TypeA><TypeB>[L].cs`).
+- **The corpus files are test input, not code, and nothing compiles them** (`TestSmells.TestCorpus.csproj` has `EnableDefaultCompileItems=false` and lists the
+  `.cs` files as `None` items, so they show up in Solution Explorer). They cannot be compiled together: over 200 of them define the same `Corpus.UnitTest`.
+  Each test compiles just the one file it reads. There is no project reference from `TestSmells.Test`; it reads the files from disk. A new smell folder or file
+  needs no csproj change (the glob is `**\*.cs`).
 - **`SmellVerifier.cs`** is the helper the tests use (`using static TestSmells.Test.SmellVerifier;`). A test is one expression:
   `VerifyAsync(Smell, Source("Foo.cs"), Diag(Smell, At(16, 13, 16, 31), "TestMethod1"))`, where `Smell` is a `const string` per test class and
-  `Source(file)` is a one-line helper over `Corpus.Read(Smell, ...)` (reads `<Smell>/Corpus/...`; it finds the project directory by walking up from the
-  build output to `TestSmells.Test.csproj`). Members: `At(...)` (1-based lines/columns, exclusive end column), `Diag(smell, location, messageArguments...)`
+  `Source(file)` is a one-line helper over `Corpus.Read(Smell, ...)` (reads `TestSmells.TestCorpus/<Smell>/...`; it finds that project by walking up from the
+  build output until a folder has `TestSmells.TestCorpus/TestSmells.TestCorpus.csproj` as a child). Members: `At(...)` (1-based lines/columns, exclusive end column), `Diag(smell, location, messageArguments...)`
   (chain `.WithAdditionalLocation(...)` for `Diagnostic.AdditionalLocations`, as EagerTest and DuplicateAssert have), `VerifyAsync`, `VerifyWithOptionsAsync`
   (extra `.editorconfig` lines), `VerifyFixAsync<TCodeFix>` (code fixes: the `...Fixed.cs` corpus file is the expected result) and
   `VerifyEmptyProgramAsync<TAnalyzer>` (smoke test). All of it is XML-documented for IntelliSense; what a smell's message
@@ -202,7 +206,7 @@ nuget.org source still applies).
 2. Expose `internal static DiagnosticDescriptor Rule` and the registration/analysis method; add the rule to `ListOfDiagnostics()` and register it in
    `AnalyzerCompendium` inside the test-method symbol-start action.
 3. Optional fix: add `<Smell>/…CodeFixProvider.cs` + `CodeFixResources.resx` in `TestSmells.CodeFixes` (and csproj entries).
-4. Tests: `TestSmells.Test/<Smell>/…UnitTests.cs` written with `SmellVerifier` (see Test architecture) and a `Corpus/` folder (no csproj or `TestOptions` change is needed).
+4. Tests: `TestSmells.Test/<Smell>/…UnitTests.cs` written with `SmellVerifier` (see Test architecture) and its corpus files in `TestSmells.TestCorpus/<Smell>/` (no csproj or `TestOptions` change is needed).
 5. Update `README.md` tables.
 
 ## Conventions & gotchas

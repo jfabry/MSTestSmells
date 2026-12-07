@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Holds the C# input files ("corpus") that TestSmells.Test feeds to the analyzers, one folder per smell.
+    This project exists so that all of them show up in Solution Explorer and can be edited there.
+
+    The files are deliberately NOT compiled, and nothing builds from or runs in this project: they are test inputs,
+    and many define the same type (for example `Corpus.UnitTest` appears in over 200 of them), which cannot be
+    compiled into one assembly. They show up as `None` items; every test compiles just the one file it needs.
+    TestSmells.Test reads them from this folder at run time (see `Corpus.Read` in SmellVerifier.cs); there is no
+    project reference between the two.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The SDK removes .cs files from its default None items, so list them explicitly to make them show up in Solution Explorer. -->
+    <None Include="**\*.cs" Exclude="$(DefaultItemExcludes);$(DefaultExcludesInProjectFolder)" />
+  </ItemGroup>
+</Project>

@@ -109,7 +109,7 @@ namespace TestSmells.Test
         /// reports exactly the <paramref name="expected"/> diagnostics (none, if none are given).
         /// </summary>
         /// <param name="smell">The smell under test (its diagnostic ID). All other Compendium smells are switched off.</param>
-        /// <param name="source">The C# source to analyze, usually read from the smell's <c>Corpus</c> folder with <see cref="Corpus.Read"/>.</param>
+        /// <param name="source">The C# source to analyze, usually read from the smell's folder in the corpus project with <see cref="Corpus.Read"/>.</param>
         /// <param name="expected">The diagnostics that must be reported, built with <see cref="Diag"/>. Leave empty when nothing must be reported.</param>
         public static Task VerifyAsync(string smell, string source, params DiagnosticResult[] expected)
             => RunAnalyzerAsync(source, TestOptions.EnableSingleDiagnosticForCompendium(smell), expected);
@@ -184,34 +184,38 @@ namespace TestSmells.Test
     }
 
     /// <summary>
-    /// Access to the corpus: the C# files under each smell's <c>Corpus</c> folder that the tests feed to the analyzers.
-    /// The files are test input, not code: they are excluded from the build (see the project file).
+    /// Access to the corpus: the C# files, one folder per smell, that the tests feed to the analyzers.
+    /// They live in the TestSmells.TestCorpus project (a sibling of this one) and are test input, not code: that project does not compile them.
     /// </summary>
     internal static class Corpus
     {
-        private static readonly string ProjectDirectory = FindProjectDirectory();
+        private const string CorpusProject = "TestSmells.TestCorpus";
+
+        private static readonly string CorpusDirectory = FindCorpusDirectory();
 
         /// <summary>Reads a corpus file as text.</summary>
-        /// <param name="smell">The smell's folder name under the test project, e.g. <c>"EagerTest"</c>. The file is looked up in its <c>Corpus</c> subfolder.</param>
-        /// <param name="pathInCorpus">The path inside that <c>Corpus</c> folder, one part per folder, ending with the file name.</param>
+        /// <param name="smell">The smell's folder name in the corpus project, e.g. <c>"EagerTest"</c>.</param>
+        /// <param name="pathInCorpus">The path inside that smell's folder, one part per folder, ending with the file name.</param>
         /// <returns>The file's text.</returns>
         /// <example>
-        /// <c>Corpus.Read("MysteryGuest", "FileRead", "ReadAllText.cs")</c> reads <c>MysteryGuest/Corpus/FileRead/ReadAllText.cs</c>.
+        /// <c>Corpus.Read("MysteryGuest", "FileRead", "ReadAllText.cs")</c> reads <c>TestSmells.TestCorpus/MysteryGuest/FileRead/ReadAllText.cs</c>.
         /// </example>
         public static string Read(string smell, params string[] pathInCorpus)
-            => File.ReadAllText(Path.Combine(new[] { ProjectDirectory, smell, "Corpus" }.Concat(pathInCorpus).ToArray()));
+            => File.ReadAllText(Path.Combine(new[] { CorpusDirectory, smell }.Concat(pathInCorpus).ToArray()));
 
-        private static string FindProjectDirectory()
+        // Walks up from the build output until a folder has the corpus project as a child (this project's parent folder).
+        private static string FindCorpusDirectory()
         {
             for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
             {
-                if (File.Exists(Path.Combine(directory.FullName, "TestSmells.Test.csproj")))
+                var candidate = Path.Combine(directory.FullName, CorpusProject);
+                if (File.Exists(Path.Combine(candidate, CorpusProject + ".csproj")))
                 {
-                    return directory.FullName;
+                    return candidate;
                 }
             }
 
-            throw new InvalidOperationException("Could not find TestSmells.Test.csproj above " + AppContext.BaseDirectory);
+            throw new InvalidOperationException("Could not find the " + CorpusProject + " project above " + AppContext.BaseDirectory);
         }
     }
 }
