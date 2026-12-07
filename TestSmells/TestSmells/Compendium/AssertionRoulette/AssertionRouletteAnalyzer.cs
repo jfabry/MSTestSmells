@@ -23,6 +23,9 @@ namespace TestSmells.Compendium.AssertionRoulette
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(DiagnosticId, Title, MessageFormat, Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, description: Description);
 
 
+        /// <summary>
+        /// Collects the assertions of the test method while it is analyzed and judges them together when the method ends.
+        /// </summary>
         internal static void RegisterTwoPartAnalysis(SymbolStartAnalysisContext context, IEnumerable<IMethodSymbol> assertionSymbols)
         {
             ConcurrentBag<IInvocationOperation> assertionBag = new ConcurrentBag<IInvocationOperation>();
@@ -31,6 +34,9 @@ namespace TestSmells.Compendium.AssertionRoulette
             context.RegisterSymbolEndAction(AnalyzeAssertions(assertionBag));
         }
 
+        /// <summary>
+        /// Runs at the end of the test method: if it has more than one assertion, reports every assertion without a message.
+        /// </summary>
         internal static Action<SymbolAnalysisContext> AnalyzeAssertions(ConcurrentBag<IInvocationOperation> assertionInvocations)
 
         {
@@ -54,6 +60,10 @@ namespace TestSmells.Compendium.AssertionRoulette
         }
 
 
+        /// <summary>
+        /// True if the assertion overload takes a message: a parameter named "message", either last or followed only by
+        /// "parameters".
+        /// </summary>
         private static bool IsMessageAssertion(IMethodSymbol method)
         {
             var args = method.OriginalDefinition.Parameters;

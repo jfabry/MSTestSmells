@@ -20,6 +20,9 @@ namespace TestSmells.Compendium.EmptyTest
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(DiagnosticId, Title, MessageFormat, Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, description: Description);
 
 
+        /// <summary>
+        /// Reports a test method whose block body contains no operations at all.
+        /// </summary>
         internal static void AnalyzeMethodBodyOperation(OperationAnalysisContext context)
         {
             var body = (IMethodBodyOperation)context.Operation;

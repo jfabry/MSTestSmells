@@ -21,7 +21,10 @@ namespace TestSmells.Compendium.GeneralFixture
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(DiagnosticId, Title, MessageFormat, Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, description: Description);
 
 
-        // Unlike the other smells this one works per test class (not per test method), so it registers on the compilation, not on a method's symbol start.
+        /// <summary>
+        /// Unlike the other smells this one works per test class, not per test method: from the compilation start it registers a
+        /// symbol-start action over named types. Does nothing if TestInitializeAttribute cannot be resolved.
+        /// </summary>
         internal static void RegisterClassAnalysis(CompilationStartAnalysisContext context, INamedTypeSymbol testClassAttr, INamedTypeSymbol testMethodAttr)
         {
             var initTestMethodAttr = context.Compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.TestInitializeAttribute");
@@ -32,6 +35,11 @@ namespace TestSmells.Compendium.GeneralFixture
             context.RegisterSymbolStartAction(analyzeClass, SymbolKind.NamedType);
         }
 
+        /// <summary>
+        /// Returns the symbol-start action for a class: for a [TestClass] with a [TestInitialize] method it collects the fields,
+        /// the test methods and the init method, and registers the operation analysis (AnalyzeMethodOperations) and the symbol-end
+        /// analysis (AnalyzeSymbolEnd) that reports. Other classes are skipped.
+        /// </summary>
         private static Action<SymbolStartAnalysisContext> AnalyzeClassSymbol(INamedTypeSymbol testClassAttr, INamedTypeSymbol initTestMethodAttr, INamedTypeSymbol testMethodAttr)
         {
             return (SymbolStartAnalysisContext context) =>
@@ -73,6 +81,10 @@ namespace TestSmells.Compendium.GeneralFixture
             };
         }
 
+        /// <summary>
+        /// Runs at the end of the class: for each test, reports every assignment in the [TestInitialize] method whose field the
+        /// test never references, at that assignment (a field assigned twice is reported twice).
+        /// </summary>
         private static Action<SymbolAnalysisContext> AnalyzeSymbolEnd(IMethodSymbol testInitMethod,
             ConcurrentBag<Tuple<IFieldSymbol, Location>> initFields,
             ConcurrentDictionary<string, List<IFieldSymbol>> usedFieldsPerTest)
@@ -105,6 +117,11 @@ namespace TestSmells.Compendium.GeneralFixture
 
         }
 
+        /// <summary>
+        /// Analyzes method bodies. In the [TestInitialize] method it records the field of every plain assignment (=) to a field,
+        /// any field and not only those of this class, with the location of the assignment; in a test method it records the fields
+        /// the test references, keyed by the test name (overloaded tests share a name, so only the first one analyzed is kept).
+        /// </summary>
         private static Action<OperationAnalysisContext> AnalyzeMethodOperations(List<IFieldSymbol> fields,
             IMethodSymbol testInitMethod,
             List<IMethodSymbol> testMethods,

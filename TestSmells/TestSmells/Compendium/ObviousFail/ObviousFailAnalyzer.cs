@@ -23,11 +23,19 @@ namespace TestSmells.Compendium.ObviousFail
 
         private static readonly string[] SmellSpecificAssertionMethodNames = { "IsTrue", "IsFalse" };
 
+        /// <summary>
+        /// The IsTrue and IsFalse overloads.
+        /// </summary>
         internal static IMethodSymbol[] RelevantAssertions(Compilation compilation)
         {
             return TestUtils.GetAssertionMethodSymbols(compilation, SmellSpecificAssertionMethodNames);
         }
 
+        /// <summary>
+        /// Returns an action that reports <c>Assert.IsTrue(false)</c> and <c>Assert.IsFalse(true)</c>: an assertion whose first
+        /// argument, as written, is the literal that makes it fail. The message shows the invocation text, with tabs replaced by
+        /// four spaces.
+        /// </summary>
         internal static Action<OperationAnalysisContext> AnalyzeAssertions(ISymbol[] assertionMethods)
         {
             return (OperationAnalysisContext context) =>

@@ -23,6 +23,9 @@ namespace TestSmells.Compendium.IgnoredTest
 
 
 
+        /// <summary>
+        /// Reports each [Ignore] attribute on a [TestMethod] of a [TestClass], at the location of the attribute.
+        /// </summary>
         internal static Action<SymbolAnalysisContext> CheckMethodSymbol(INamedTypeSymbol ignoreAttr, INamedTypeSymbol testClassAttr, INamedTypeSymbol testMethodAttr)
         {
             return (context) =>

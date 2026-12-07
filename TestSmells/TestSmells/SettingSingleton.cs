@@ -35,6 +35,10 @@ namespace TestSmells
             return Instance;
         }
 
+        /// <summary>
+        /// Installs the settings of the CLI JSON config. With override on, only these settings are used: keys missing here are not
+        /// looked up in .editorconfig.
+        /// </summary>
         public static void SetSettings(Dictionary<string, string> newSettings, bool Override)
         {
             var S = GetInstance();
@@ -43,6 +47,10 @@ namespace TestSmells
             S.HardOverride = Override;
         }
 
+        /// <summary>
+        /// The value of a setting: the CLI config one if it has the key, else the .editorconfig one (null if neither has it).
+        /// With a hard override only the CLI config is consulted.
+        /// </summary>
         public static string GetSettings(AnalyzerConfigOptions defaultOptions, string key) 
         {
             var S = GetInstance();

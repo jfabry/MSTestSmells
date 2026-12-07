@@ -25,11 +25,18 @@ namespace TestSmells.Compendium.MagicNumber
 
         private static readonly string[] SmellSpecificAssertionMethodNames = { "AreEqual", "AreNotEqual" };
 
+        /// <summary>
+        /// The AreEqual and AreNotEqual overloads (of Assert and CollectionAssert).
+        /// </summary>
         internal static IMethodSymbol[] RelevantAssertions(Compilation compilation)
         {
             return TestUtils.GetAssertionMethodSymbols(compilation, SmellSpecificAssertionMethodNames);
         }
 
+        /// <summary>
+        /// Returns an action that, for a call to AreEqual or AreNotEqual, reports the first and the second argument when it is
+        /// a numeric literal (see ArgumentIsNumericLiteral).
+        /// </summary>
         internal static Action<OperationAnalysisContext> AnalyzeInvocation(ISymbol[] assertionMethods)
         {
             return (OperationAnalysisContext context) =>
@@ -60,9 +67,12 @@ namespace TestSmells.Compendium.MagicNumber
 
         }
 
+        /// <summary>
+        /// True if the argument is a numeric literal, or a numeric literal under a single cast. Other shapes are not recognized:
+        /// a negative number (unary minus), a parenthesized literal or a literal under two casts.
+        /// </summary>
         private static bool ArgumentIsNumericLiteral(SyntaxNode node)
         {
-            //Checks if the given expression is a numeric literal, or a cast numeric literal
             var arg = node as ArgumentSyntax;
             if ( arg is null)
             {

@@ -30,6 +30,9 @@ namespace TestSmells.Compendium
     {
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get { return ListOfDiagnostics(); } }
 
+        /// <summary>
+        /// The rule of every smell. A rule missing here can never be reported, so add each new smell to this list.
+        /// </summary>
         private ImmutableArray<DiagnosticDescriptor> ListOfDiagnostics()
         {
             DiagnosticDescriptor[] Rules =
@@ -52,6 +55,9 @@ namespace TestSmells.Compendium
             return ImmutableArray.Create(Rules);
         }
 
+        /// <summary>
+        /// Entry point: skips generated code, allows concurrent analysis and defers the real work to CompilationAction.
+        /// </summary>
         public override void Initialize(AnalysisContext context)
         {
             context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
@@ -59,6 +65,13 @@ namespace TestSmells.Compendium
 
             context.RegisterCompilationStartAction(CompilationAction);
         }
+        /// <summary>
+        /// Runs once per compilation: looks up the MSTest and System symbols the smells need and registers the smells.
+        /// GeneralFixture, which works per test class, is registered as soon as the TestClass and TestMethod attributes are found;
+        /// the other smells only if the Ignore attribute and Thread.Sleep are found too. Most of them hang off one symbol-start
+        /// action that keeps only the [TestMethod]s of [TestClass]es; IgnoredTest is a plain symbol action. Nothing is registered
+        /// when the project does not reference MSTest.
+        /// </summary>
         private static void CompilationAction(CompilationStartAnalysisContext compilationContext)
         {
 

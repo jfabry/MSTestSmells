@@ -51,12 +51,21 @@ namespace TestSmells.Compendium.RedundantAssertion
             "substring"
         };
 
+        /// <summary>
+        /// The assertions that compare two values: AreEqual, AreNotEqual, AreSame, AreNotSame, AreEquivalent, AreNotEquivalent,
+        /// IsSubsetOf, IsNotSubsetOf, Contains, StartsWith and EndsWith. <c>CollectionAssert.Contains</c> is matched too, but its
+        /// parameters are not among the compared ones (ArgNames), so it is never reported.
+        /// </summary>
         internal static IMethodSymbol[] RelevantAssertions(Compilation compilation)
         {
             return TestUtils.GetAssertionMethodSymbols(compilation, SmellSpecificAssertionMethodNames);
         }
 
 
+        /// <summary>
+        /// Returns an action that reports a comparison whose two compared arguments (expected and actual, subset and superset,
+        /// value and substring, ...) are similar (see AreSimilarArguments), such as <c>Assert.AreEqual(x, x)</c>.
+        /// </summary>
         internal static Action<OperationAnalysisContext> AnalyzeInvocations(IEnumerable<IMethodSymbol> assertionSymbols)
         {
             return (OperationAnalysisContext context) =>
@@ -75,6 +84,13 @@ namespace TestSmells.Compendium.RedundantAssertion
 
         }
 
+        /// <summary>
+        /// Two arguments are similar when their syntax is equivalent: the same code, ignoring whitespace and comments, and
+        /// including the argument name if there is one (<c>expected: x</c> is not similar to <c>actual: x</c>); a parenthesized
+        /// argument is the exception, because its syntax is the inner expression, without the name or the parentheses. The
+        /// comparison uses <c>IsEquivalentTo</c> with <c>topLevel: true</c>, which also ignores the bodies of block-bodied lambdas
+        /// and anonymous methods.
+        /// </summary>
         private static bool AreSimilarArguments(IArgumentOperation argument1, IArgumentOperation argument2)
         {
             return argument1.Syntax.IsEquivalentTo(argument2.Syntax, true);

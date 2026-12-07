@@ -46,16 +46,28 @@ namespace TestSmells
             "Matches",//value, pattern
             "StartsWith",//value, substring
         };
+        /// <summary>
+        /// The block operation (the body) of the method, or null if there is none.
+        /// </summary>
         public static IBlockOperation GetBlockOperation(OperationBlockAnalysisContext context)
         {
             return (IBlockOperation)context.OperationBlocks.Where(op => op.Kind == OperationKind.Block).FirstOrDefault();
         }
 
+        /// <summary>
+        /// True if the symbol has an attribute applied directly to it whose class is exactly the given one; a subclass of the
+        /// attribute does not match.
+        /// </summary>
         public static bool AttributeIsInSymbol(INamedTypeSymbol attribute, ISymbol symbol)
         {
             return symbol.GetAttributes().Any(attr => TestUtils.SymbolEquals(attr.AttributeClass, attribute));
         }
 
+        /// <summary>
+        /// True if the method being analyzed has the [TestMethod] attribute and is declared in a class with the [TestClass]
+        /// attribute (symbol action version). The attributes must be exactly those classes, not subclasses such as
+        /// [DataTestMethod].
+        /// </summary>
         public static bool TestMethodInTestClass(SymbolAnalysisContext context, INamedTypeSymbol testClassAttr, INamedTypeSymbol testMethodAttr)
         {
             var methodSymbol = (IMethodSymbol)context.Symbol;
@@ -65,6 +77,9 @@ namespace TestSmells
             return AttributeIsInSymbol(testClassAttr, containerClass) && AttributeIsInSymbol(testMethodAttr, methodSymbol);
 
         }
+        /// <summary>
+        /// Same check as the symbol action version (exact [TestMethod] and [TestClass] attributes), for the symbol-start context.
+        /// </summary>
         public static bool TestMethodInTestClass(SymbolStartAnalysisContext context, INamedTypeSymbol testClassAttr, INamedTypeSymbol testMethodAttr)
         {
             var methodSymbol = (IMethodSymbol)context.Symbol;
@@ -75,6 +90,10 @@ namespace TestSmells
 
         }
 
+        /// <summary>
+        /// All overloads of the methods in nameList (default: AssertionMethodNames) on Assert, StringAssert and CollectionAssert;
+        /// a type that is missing from the compilation is skipped.
+        /// </summary>
         public static IMethodSymbol[] GetAssertionMethodSymbols(Compilation compilation, string[] nameList = null)
         {
             INamedTypeSymbol[] assertTypes = {
@@ -100,6 +119,11 @@ namespace TestSmells
             return assertionSymbols.ToArray();
         }
 
+        /// <summary>
+        /// True if the method, taken by its original definition so that a generic instance such as <c>AreEqual&lt;int&gt;</c>
+        /// matches <c>AreEqual&lt;T&gt;</c>, equals a symbol in the list. The list entries are compared as given, so they must
+        /// themselves be original definitions.
+        /// </summary>
         public static bool MethodIsInList(IMethodSymbol symbol, IEnumerable<ISymbol> methodList)
         {
             if (symbol == null) return false;
@@ -113,16 +137,31 @@ namespace TestSmells
             return SymbolEqualityComparer.Default.Equals(s1, s2);
         }
 
+        /// <summary>
+        /// The "MethodName" diagnostic property: the display string of the test method (parameter list included), which the CLI
+        /// per-method summary reads. GeneralFixture builds its own property instead, holding the [TestInitialize] method.
+        /// This overload takes the method from a symbol analysis context.
+        /// </summary>
         public static ImmutableDictionary<string, string> MethodNameProperty(SymbolAnalysisContext context)
         {
             return new Dictionary<string, string> { { "MethodName", context.Symbol.ToString() } }.ToImmutableDictionary();
         }
 
+        /// <summary>
+        /// The "MethodName" diagnostic property: the display string of the test method (parameter list included), which the CLI
+        /// per-method summary reads. GeneralFixture builds its own property instead, holding the [TestInitialize] method.
+        /// This overload takes the method from an operation block analysis context.
+        /// </summary>
         public static ImmutableDictionary<string, string> MethodNameProperty(OperationBlockAnalysisContext context)
         {
             return new Dictionary<string, string> { { "MethodName", context.OwningSymbol.ToString() } }.ToImmutableDictionary();
         }
 
+        /// <summary>
+        /// The "MethodName" diagnostic property: the display string of the test method (parameter list included), which the CLI
+        /// per-method summary reads. GeneralFixture builds its own property instead, holding the [TestInitialize] method.
+        /// This overload takes the method from an operation analysis context.
+        /// </summary>
         public static ImmutableDictionary<string, string> MethodNameProperty(OperationAnalysisContext context)
         {
             return new Dictionary<string, string> { { "MethodName", context.ContainingSymbol.ToString() } }.ToImmutableDictionary();
@@ -133,6 +172,10 @@ namespace TestSmells
             return new Dictionary<string, string> { { key, value } }.ToImmutableDictionary();
         }
 
+        /// <summary>
+        /// Returns an operation action that adds every invocation of one of the assertion methods to the bag, for a
+        /// symbol-end action to analyze.
+        /// </summary>
         public static Action<OperationAnalysisContext> CollectAssertions(IEnumerable<IMethodSymbol> assertionSymbols, ConcurrentBag<IInvocationOperation> assertionBag)
         {
             return (OperationAnalysisContext context) =>

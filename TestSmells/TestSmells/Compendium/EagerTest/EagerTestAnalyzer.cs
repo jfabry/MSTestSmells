@@ -31,6 +31,10 @@ namespace TestSmells.Compendium.EagerTest
 
 
 
+        /// <summary>
+        /// Walks the test body once and returns its assignments (simple assignments and variable declarators) and its
+        /// invocations of the relevant assertion methods.
+        /// </summary>
         private static (IOperation[], IInvocationOperation[]) GetAssertionsAndAssignments(IBlockOperation blockOperation, IMethodSymbol[] relevantAssertions)
         {
             var assignments = new List<IOperation>();
@@ -54,12 +58,26 @@ namespace TestSmells.Compendium.EagerTest
             return (assignments.ToArray(), assertions.ToArray());
         }
 
+        /// <summary>
+        /// The System namespace of the assembly that defines System.Exception (not a merged namespace across assemblies), so only
+        /// calls into the System types of that assembly can be ignored.
+        /// </summary>
         internal static INamespaceSymbol GetSystemNamespace(Compilation compilation)
         {
             var system = compilation.GetTypeByMetadataName("System.Exception").ContainingNamespace;
             return system;
         }
 
+        /// <summary>
+        /// Returns the action that looks for a test that exercises more than one method (Eager Test); it ignores tests with at
+        /// most one assertion. For each assertion it takes the value argument (actual, value, condition or collection) and
+        /// collects the methods invoked in it, directly or through the local variable it refers to (via that local's assignments).
+        /// Methods are dropped when they are declared in System or a namespace below it (System.IO, System.Text, ...) of the
+        /// assembly that defines System.Exception (System.Runtime in current reference packs); System types from other assemblies,
+        /// such as Enumerable, Console, Regex or List&lt;T&gt;, are kept. If more than one distinct method remains, it reports at the
+        /// test method, with the test method and then the assertions as additional locations. Distinct means distinct constructed
+        /// symbols, so two instantiations of one generic method count as two.
+        /// </summary>
         internal static Action<OperationBlockAnalysisContext> AnalyzeMethodBody(IMethodSymbol[] relevantAssertions, INamespaceSymbol systemNamespace)
         {
             return (context) =>
@@ -136,6 +154,9 @@ namespace TestSmells.Compendium.EagerTest
         }
 
 
+        /// <summary>
+        /// If the operation is an invocation, records it and its target method.
+        /// </summary>
         private static void CheckAndAddInvocation(IOperation op, ref HashSet<ISymbol> calledMethods, ref List<IInvocationOperation> invocations)
         {
             if (op.Kind == OperationKind.Invocation)
@@ -146,6 +167,10 @@ namespace TestSmells.Compendium.EagerTest
             }
         }
 
+        /// <summary>
+        /// If the assignment or variable declarator sets the local that the assertion argument refers to, records every
+        /// invocation in the assigned value or initializer.
+        /// </summary>
         private static void CheckAndAddFromAssignment(IOperation operation, ILocalReferenceOperation referenceArg, ref HashSet<ISymbol> calledMethods, ref List<IInvocationOperation> invocations)
         {
             if (operation.Kind == OperationKind.SimpleAssignment)
@@ -182,6 +207,9 @@ namespace TestSmells.Compendium.EagerTest
             }
         }
 
+        /// <summary>
+        /// The argument holding the value being checked: the first one whose parameter is named in ParamNames, or null.
+        /// </summary>
         private static IOperation GetAssertionValueArgument(IInvocationOperation assertion)
         {
             foreach (var argument in assertion.Arguments)

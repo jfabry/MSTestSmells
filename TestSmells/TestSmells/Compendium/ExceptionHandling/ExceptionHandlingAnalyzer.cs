@@ -20,12 +20,18 @@ namespace TestSmells.Compendium.ExceptionHandling
 
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(DiagnosticId, Title, MessageFormat, Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, description: Description);
 
+        /// <summary>
+        /// Reports throw statements and expressions, and try statements, in the test method.
+        /// </summary>
         internal static void RegisterOperationActions(SymbolStartAnalysisContext symbolStartContext)
         {
             symbolStartContext.RegisterOperationAction(AnalyzeOperations("throws an exception"), OperationKind.Throw);
             symbolStartContext.RegisterOperationAction(AnalyzeOperations("handles exceptions"), OperationKind.Try);
         }
 
+        /// <summary>
+        /// Returns an action reporting the operation it is registered for. description is the phrase used in the message.
+        /// </summary>
         private static Action<OperationAnalysisContext> AnalyzeOperations(string description)
         {
             return (context) =>

@@ -20,12 +20,18 @@ namespace TestSmells.Compendium.ConditionalTest
 
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(DiagnosticId, Title, MessageFormat, Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, description: Description);
 
+        /// <summary>
+        /// Reports if statements and ?: expressions, loops other than foreach, and switch statements in the test method.
+        /// </summary>
         internal static void RegisterOperationActions(SymbolStartAnalysisContext symbolStartContext)
         {
             symbolStartContext.RegisterOperationAction(AnalyzeConditionalOperations("conditional"), OperationKind.Conditional);
             symbolStartContext.RegisterOperationAction(AnalyzeLoopOperations("loop"), OperationKind.Loop);
             symbolStartContext.RegisterOperationAction(AnalyzeConditionalOperations("switch"), OperationKind.Switch);
         }
+        /// <summary>
+        /// Returns an action reporting a loop operation, but not foreach. controlType is the word used in the message.
+        /// </summary>
         private static Action<OperationAnalysisContext> AnalyzeLoopOperations(string controlType)
         {
             return (context) =>
@@ -37,6 +43,9 @@ namespace TestSmells.Compendium.ConditionalTest
                 context.ReportDiagnostic(diagnostic);
             };
         }
+        /// <summary>
+        /// Returns an action reporting the operation it is registered for. controlType is the word used in the message.
+        /// </summary>
         private static Action<OperationAnalysisContext> AnalyzeConditionalOperations(string controlType)
         {
             return (context) =>

@@ -24,6 +24,10 @@ namespace TestSmells.Compendium.UnknownTest
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(DiagnosticId, Title, MessageFormat, Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, description: Description);
 
 
+        /// <summary>
+        /// During the analysis of a test method, collects the invocations that count as assertions (see IsCountedAsAssertion);
+        /// the verdict is given when the method ends.
+        /// </summary>
         internal static void RegisterTwoPartAnalysis(SymbolStartAnalysisContext context, IEnumerable<IMethodSymbol> assertionSymbols)
         {
             ConcurrentBag<IInvocationOperation> assertionBag = new ConcurrentBag<IInvocationOperation>();
@@ -32,6 +36,9 @@ namespace TestSmells.Compendium.UnknownTest
             context.RegisterSymbolEndAction(AnalyzeAssertions(assertionBag));
         }
 
+        /// <summary>
+        /// Runs at the end of the test method: reports the test if it contains no assertion.
+        /// </summary>
         private static Action<SymbolAnalysisContext> AnalyzeAssertions(ConcurrentBag<IInvocationOperation> methodBag)
         {
             return (SymbolAnalysisContext context) =>
@@ -43,6 +50,10 @@ namespace TestSmells.Compendium.UnknownTest
             };
         }
 
+        /// <summary>
+        /// Returns an action that collects every invocation that counts as an assertion. The custom assertion names are read from
+        /// the options of the file the invocation is in.
+        /// </summary>
         private static Action<OperationAnalysisContext> CollectAssertionsAndHelperAssertions(IEnumerable<IMethodSymbol> assertionSymbols, ConcurrentBag<IInvocationOperation> methodBag)
         {
             return (OperationAnalysisContext context) =>
@@ -62,6 +73,10 @@ namespace TestSmells.Compendium.UnknownTest
             };
         }
 
+        /// <summary>
+        /// The entries of the comma separated CustomAssertions setting (CLI config or .editorconfig), trimmed; an empty list if it
+        /// is not set. Empty entries are kept (a blank value or a trailing comma gives <c>""</c>), but they never match a method name.
+        /// </summary>
         private static List<string> GetCustomAssertionsFromOptions(AnalyzerConfigOptions fileOptions)
         {
             var customAssertionNames = SettingSingleton.GetSettings(fileOptions, "dotnet_diagnostic.UnknownTest.CustomAssertions");
@@ -79,6 +94,11 @@ namespace TestSmells.Compendium.UnknownTest
             return CustomAssertions;
         }
 
+        /// <summary>
+        /// A call counts as an assertion if it is one of the Assert, StringAssert or CollectionAssert methods named in
+        /// AssertionMethodNames, if its name contains "assert" in any case (so helper assertion methods count) or if its name is
+        /// listed in CustomAssertions.
+        /// </summary>
         private static bool IsCountedAsAssertion(IEnumerable<IMethodSymbol> assertionSymbols, IMethodSymbol calledMethod, List<string> customAssertionNames)
         {
             return TestUtils.MethodIsInList(calledMethod, assertionSymbols) || calledMethod.Name.ToLower().Contains("assert") || customAssertionNames.Contains(calledMethod.Name);

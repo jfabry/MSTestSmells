@@ -72,6 +72,10 @@ namespace TestSmells.Compendium.MysteryGuest
         };
 
 
+        /// <summary>
+        /// The System.IO symbols the analysis needs, resolved once per compilation: the File and FileStream types and
+        /// their read and write methods.
+        /// </summary>
         public class FileSymbols
         {
             public readonly IMethodSymbol[] WriteMethods;
@@ -101,6 +105,10 @@ namespace TestSmells.Compendium.MysteryGuest
                 FileStreamClass = fileStreamClass;
             }
 
+            /// <summary>
+            /// True if File or FileStream could not be found, or if no read methods, or no write methods, were found at all (across
+            /// both types).
+            /// </summary>
             public bool Error()
             {
                 return FileClass is null || FileStreamClass is null || WriteMethods.Length == 0 || ReadMethods.Length == 0;
@@ -108,6 +116,9 @@ namespace TestSmells.Compendium.MysteryGuest
         }
 
 
+        /// <summary>
+        /// The methods with the given names on the type and on all its base types.
+        /// </summary>
         private static IMethodSymbol[] GetMethods(INamedTypeSymbol fileClass, string[] methodNames)
         {
             var methods = new List<IMethodSymbol>();
@@ -126,6 +137,10 @@ namespace TestSmells.Compendium.MysteryGuest
             return methods.ToArray();
         }
 
+        /// <summary>
+        /// During the analysis of a test method, collects its file read calls, its file write calls and its string literals that
+        /// match an ignored file; the verdict is given when the method ends.
+        /// </summary>
         internal static void RegisterTwoPartAnalysis(SymbolStartAnalysisContext context, FileSymbols fileSymbols)
         {
             ConcurrentBag<IInvocationOperation> writeBag = new ConcurrentBag<IInvocationOperation>();
@@ -142,6 +157,10 @@ namespace TestSmells.Compendium.MysteryGuest
             context.RegisterSymbolEndAction(AnalyzeBags(ignoredFilesBag, writeBag, readBag));
         }
 
+        /// <summary>
+        /// Runs at the end of the test method: unless the method contains a write call or an ignored file literal,
+        /// reports every file read call.
+        /// </summary>
         private static Action<SymbolAnalysisContext> AnalyzeBags(ConcurrentBag<ILiteralOperation> ignoredFilesBag, ConcurrentBag<IInvocationOperation> writeBag, ConcurrentBag<IInvocationOperation> readBag)
         {
             return (SymbolAnalysisContext context) =>
@@ -155,6 +174,11 @@ namespace TestSmells.Compendium.MysteryGuest
             };
         }
 
+        /// <summary>
+        /// Collects the string literals in the test method that contain one of the IgnoredFiles entries of the options. Only
+        /// literals written in the method count: a field or class-level constant that it references does not, while the literal in
+        /// a local variable's initializer does.
+        /// </summary>
         private static Action<OperationAnalysisContext> AnalyzeLiteralOperations(ConcurrentBag<ILiteralOperation> ignoredFilesBag)
         {
             return (OperationAnalysisContext context) =>
@@ -174,6 +198,11 @@ namespace TestSmells.Compendium.MysteryGuest
             };
         }
 
+        /// <summary>
+        /// Sorts invocations into the read and write bags by target method. The method lists also hold the methods of the base
+        /// types (Stream, ...), so a call on an instance only counts if the type of the instance is exactly File or FileStream;
+        /// static calls are matched by method alone.
+        /// </summary>
         private static Action<OperationAnalysisContext> AnalyzeInvocationOperations(ConcurrentBag<IInvocationOperation> writeBag, ConcurrentBag<IInvocationOperation> readBag, FileSymbols fileSymbols)
         {
             return (OperationAnalysisContext context) =>
@@ -208,6 +237,11 @@ namespace TestSmells.Compendium.MysteryGuest
             };
         }
 
+        /// <summary>
+        /// The entries of the comma separated IgnoredFiles setting (CLI config or .editorconfig), trimmed; an empty list if it is
+        /// not set. Empty entries are kept: a blank value or a trailing comma gives an entry <c>""</c>, which matches every string
+        /// literal.
+        /// </summary>
         private static List<string> GetIgnoredFilesFromOptions(AnalyzerConfigOptions fileOptions)
         {
             var ignoredFiles = SettingSingleton.GetSettings(fileOptions, "dotnet_diagnostic.MysteryGuest.IgnoredFiles");

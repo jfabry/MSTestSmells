@@ -23,6 +23,9 @@ namespace TestSmells.Compendium.SleepyTest
 
 
 
+        /// <summary>
+        /// Returns an action that reports every call to one of the Thread.Sleep overloads in threadSleep.
+        /// </summary>
         internal static Action<OperationAnalysisContext> AnalyzeInvocation(List<IMethodSymbol> threadSleep)
         {
             return (OperationAnalysisContext context) =>
