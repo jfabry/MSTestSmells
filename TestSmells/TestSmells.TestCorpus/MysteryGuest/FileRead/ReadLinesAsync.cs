@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest
+    public class MysteryGuest_FileRead_ReadLinesAsync
     {
         [TestMethod]
         public async void TestMethod()

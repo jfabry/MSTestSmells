@@ -5,7 +5,7 @@ using System.IO;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest
+    public class MysteryGuest_FileStreamRead_EndRead
     {
         [TestMethod]
         public void TestMethod()

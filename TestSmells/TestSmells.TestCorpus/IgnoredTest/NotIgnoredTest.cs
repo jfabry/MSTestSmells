@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest5
+    public class IgnoredTest_NotIgnoredTest
     {
 
         [TestMethod]

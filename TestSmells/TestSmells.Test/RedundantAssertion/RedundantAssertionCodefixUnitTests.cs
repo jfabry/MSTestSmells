@@ -20,7 +20,7 @@ namespace TestSmells.Test.RedundantAssertion
 
         [TestMethod]
         public Task DeletesComments() =>
-            VerifyFixAsync<RedundantAssertionCodeFix>(Smell, Source("SameButWithComments.cs"), FixSource("SameIdentifierFixed.cs"),
+            VerifyFixAsync<RedundantAssertionCodeFix>(Smell, Source("SameButWithComments.cs"), FixSource("SameButWithCommentsFixed.cs"),
                 Diag(Smell, At(13, 13, 13, 44), "TestMethod1", "AreEqual"));
     }
 }

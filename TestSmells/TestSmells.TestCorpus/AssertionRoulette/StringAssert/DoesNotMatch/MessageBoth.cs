@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest
+    public class AssertionRoulette_StringAssert_DoesNotMatch_MessageBoth
     {
         [TestMethod]
         public void TestMethod()

@@ -4,7 +4,7 @@ using System;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest
+    public class AssertionRoulette_Assert_ThrowsException_NoMessageBoth
     {
         [TestMethod]
         public void TestMethod()

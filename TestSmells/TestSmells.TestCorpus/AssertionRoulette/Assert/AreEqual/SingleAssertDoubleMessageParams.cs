@@ -3,7 +3,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest
+    public class AssertionRoulette_Assert_AreEqual_SingleAssertDoubleMessageParams
     {
         [TestMethod]
         public void TestMethod()

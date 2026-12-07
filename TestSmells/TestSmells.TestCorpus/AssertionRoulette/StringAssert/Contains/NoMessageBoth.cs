@@ -3,7 +3,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest
+    public class AssertionRoulette_StringAssert_Contains_NoMessageBoth
     {
         [TestMethod]
         public void TestMethod()

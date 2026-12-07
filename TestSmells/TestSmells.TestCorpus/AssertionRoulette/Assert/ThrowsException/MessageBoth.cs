@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest
+    public class AssertionRoulette_Assert_ThrowsException_MessageBoth
     {
         [TestMethod]
         public void TestMethod()

@@ -5,7 +5,7 @@ using System.Threading;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest41
+    public class UnknownTest_SimpleUnknownTest
     {
 
         [TestMethod]

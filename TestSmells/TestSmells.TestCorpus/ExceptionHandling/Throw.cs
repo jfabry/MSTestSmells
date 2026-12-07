@@ -6,7 +6,7 @@ using System.Threading;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest401
+    public class ExceptionHandling_Throw
     {
 
         [TestMethod]

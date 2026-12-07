@@ -4,13 +4,13 @@ using System.Collections.Generic;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest2
+    public class EagerTest_TwoAssertsSameMethodLocalVar
     {
         [TestMethod]
         public void TestMethod1()
         {
-            var a = new Car();
-            var b = new Car();
+            var a = new EagerTest_TwoAssertsSameMethodLocalVar_Car();
+            var b = new EagerTest_TwoAssertsSameMethodLocalVar_Car();
 
             var ex1 = a.Equals(b);
             var ex2 = b.Equals(a);
@@ -19,14 +19,14 @@ namespace Corpus
             Assert.IsTrue(ex2);
         }
     }
-    public class Car
+    public class EagerTest_TwoAssertsSameMethodLocalVar_Car
     {
-        public Car() { }
+        public EagerTest_TwoAssertsSameMethodLocalVar_Car() { }
         public bool Contains(int a)
         {
             return a == 1;
         }
-        public bool Equals(Car other)
+        public bool Equals(EagerTest_TwoAssertsSameMethodLocalVar_Car other)
         {
             return other == this;
         }

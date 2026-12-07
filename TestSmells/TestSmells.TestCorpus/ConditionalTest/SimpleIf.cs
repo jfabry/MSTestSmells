@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest2
+    public class ConditionalTest_SimpleIf
     {
         [TestMethod]
         public void TestMethod1()

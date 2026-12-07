@@ -3,7 +3,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest
+    public class MagicNumber_AreNotEqual_UlongLUlongL
     {
         [TestMethod]
         public void TestMethod()

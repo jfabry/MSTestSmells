@@ -3,7 +3,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest
+    public class GeneralFixture_AllFieldsUsed
     {
         int field_num1;
         int field_num2;

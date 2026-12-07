@@ -6,7 +6,7 @@ using System.Threading;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest4023
+    public class UnknownTest_TestWithHelperAssertionInOptions
     {
 
         private void MyTestFunction(object a,  object b)

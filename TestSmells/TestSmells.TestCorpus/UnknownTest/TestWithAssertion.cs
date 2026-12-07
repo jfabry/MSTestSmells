@@ -6,7 +6,7 @@ using System.Threading;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest402
+    public class UnknownTest_TestWithAssertion
     {
 
         [TestMethod]

@@ -4,7 +4,7 @@ using System.IO;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest
+    public class MysteryGuest_FileWrite_WriteAllTextAsync
     {
         [TestMethod]
         public async void TestMethod()

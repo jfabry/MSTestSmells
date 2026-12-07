@@ -1,0 +1,18 @@
+# The corpus is made of test smells on purpose; don't report them when the console tool analyzes this solution
+# (they are counted as hidden). This does not affect TestSmells.Test, which reads the files as text.
+# One line per smell (a bulk `dotnet_analyzer_diagnostic.severity` setting had no effect in the console tool): add new smells here.
+[*.cs]
+dotnet_diagnostic.AssertionRoulette.severity = silent
+dotnet_diagnostic.ConditionalTest.severity = silent
+dotnet_diagnostic.DuplicateAssert.severity = silent
+dotnet_diagnostic.EagerTest.severity = silent
+dotnet_diagnostic.EmptyTest.severity = silent
+dotnet_diagnostic.ExceptionHandling.severity = silent
+dotnet_diagnostic.GeneralFixture.severity = silent
+dotnet_diagnostic.IgnoredTest.severity = silent
+dotnet_diagnostic.MagicNumber.severity = silent
+dotnet_diagnostic.MysteryGuest.severity = silent
+dotnet_diagnostic.ObviousFail.severity = silent
+dotnet_diagnostic.RedundantAssertion.severity = silent
+dotnet_diagnostic.SleepyTest.severity = silent
+dotnet_diagnostic.UnknownTest.severity = silent

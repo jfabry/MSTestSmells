@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest4
+    public class RedundantAssertion_Different
     {
         [TestMethod]
         public void TestMethod1()

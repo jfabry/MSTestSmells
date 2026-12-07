@@ -4,27 +4,27 @@ using System.Collections.Generic;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest1
+    public class EagerTest_TwoMethodsSameAssert
     {
         [TestMethod]
         public void TestMethod1()
         {
-            var a = new Car();
-            var b = new Car();
+            var a = new EagerTest_TwoMethodsSameAssert_Car();
+            var b = new EagerTest_TwoMethodsSameAssert_Car();
 
             var expected = a.Equals(b);
             var expected2 = a.Contains(1);
             Assert.IsTrue(expected2);
         }
     }
-    public class Car
+    public class EagerTest_TwoMethodsSameAssert_Car
     {
-        public Car() { }
+        public EagerTest_TwoMethodsSameAssert_Car() { }
         public bool Contains(int a)
         {
             return a == 1;
         }
-        public bool Equals(Car other)
+        public bool Equals(EagerTest_TwoMethodsSameAssert_Car other)
         {
             return other == this;
         }

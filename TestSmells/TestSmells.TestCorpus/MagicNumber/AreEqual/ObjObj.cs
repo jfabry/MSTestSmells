@@ -3,10 +3,10 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Corpus
 {
 
-    public class Car
+    public class MagicNumber_AreEqual_ObjObj_Car
     {
         string Name;
-        public Car(string name)
+        public MagicNumber_AreEqual_ObjObj_Car(string name)
         {
             Name = name;
         }
@@ -14,13 +14,13 @@ namespace Corpus
     }
 
     [TestClass]
-    public class UnitTest
+    public class MagicNumber_AreEqual_ObjObj
     {
         [TestMethod]
         public void TestMethod()
         {
-            Car a = new Car("a");
-            Car b = new Car("b");
+            MagicNumber_AreEqual_ObjObj_Car a = new MagicNumber_AreEqual_ObjObj_Car("a");
+            MagicNumber_AreEqual_ObjObj_Car b = new MagicNumber_AreEqual_ObjObj_Car("b");
             Assert.AreEqual(a, b);
         }
     }

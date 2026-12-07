@@ -3,7 +3,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest
+    public class MagicNumber_AreEqual_DoubleLDouble
     {
         [TestMethod]
         public void TestMethod()

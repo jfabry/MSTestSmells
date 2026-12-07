@@ -6,7 +6,7 @@ using System.Threading;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest40
+    public class SleepyTest_TimespanSleepyTest
     {
 
         [TestMethod]

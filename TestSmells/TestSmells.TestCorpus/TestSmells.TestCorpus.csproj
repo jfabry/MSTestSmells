@@ -1,20 +1,37 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     Holds the C# input files ("corpus") that TestSmells.Test feeds to the analyzers, one folder per smell.
-    This project exists so that all of them show up in Solution Explorer and can be edited there.
+    This project exists so that all of them show up in Solution Explorer, can be edited there, are checked by the compiler
+    and can be run as tests (they have the MSTest adapter, so Test Explorer and `dotnet test` find them).
 
-    The files are deliberately NOT compiled, and nothing builds from or runs in this project: they are test inputs,
-    and many define the same type (for example `Corpus.UnitTest` appears in over 200 of them), which cannot be
-    compiled into one assembly. They show up as `None` items; every test compiles just the one file it needs.
-    TestSmells.Test reads them from this folder at run time (see `Corpus.Read` in SmellVerifier.cs); there is no
-    project reference between the two.
+    The tests are NOT meant to pass: the corpus is code to be analyzed, not tested. Many of them fail on purpose-built
+    content (`Assert.Fail`, objects compared by reference, files that do not exist). Some touch the disk: the MysteryGuest
+    ones read and write the hard-coded path C:\Program Files\AMD\atikmdag_dce.log, which fails where that folder does not
+    exist or is not writable but would create, truncate or overwrite that file where it is. Do not run them as a whole
+    (including `dotnet test` on the solution) on a machine where that could do damage; filter them out, e.g. with
+    the test filter `FullyQualifiedName!~MysteryGuest`.
+
+    TestSmells.Test reads the files from this folder at run time (see `Corpus.Read` in SmellVerifier.cs) and compiles
+    just the one file each test needs; there is no project reference between the two.
+
+    Every class has a name that is unique in this project (the folder path and the file name joined with `_`, e.g.
+    `MagicNumber_AreEqual_ObjObj`); keep new classes unique, or the project stops compiling. The code fix inputs whose
+    `...Fixed.cs` expected result must keep the same class name are the reason that expected results live in the sibling
+    project TestSmells.TestFixesCorpus, which cannot be compiled.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!--
+      The corpus is code to be analyzed, so it contains smells and sloppiness on purpose, and the compiler warns about some of it:
+      CS0078 (the `l` suffix of a long literal looks like a 1), CS0219 (variable assigned but never used) and CS0414 (private
+      field assigned but never used). They are not problems here.
+    -->
+    <NoWarn>$(NoWarn);CS0078;CS0219;CS0414</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <!-- The SDK removes .cs files from its default None items, so list them explicitly to make them show up in Solution Explorer. -->
-    <None Include="**\*.cs" Exclude="$(DefaultItemExcludes);$(DefaultExcludesInProjectFolder)" />
+    <!-- The same versions as TestSmells.Test; the MSTest.TestFramework version is also the one the tests compile the corpus against (see TestSmellReferenceAssembly.cs there). -->
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="MSTest.TestAdapter" Version="3.1.1" />
+    <PackageReference Include="MSTest.TestFramework" Version="3.1.1" />
   </ItemGroup>
 </Project>

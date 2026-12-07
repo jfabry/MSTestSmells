@@ -9,7 +9,7 @@ using System.IO;
 namespace TestProject1
 {
     [TestClass]
-    internal class MysteryGuest
+    internal class MysteryGuest_editorconfig_ShouldIgnoreArgument
     {
         [TestMethod]
         public void TestMethod()

@@ -24,8 +24,8 @@ add or change a smell, a fix or a CLI option.
 | `TestSmells/TestSmells` | netstandard2.0 | **Analyzers.** Roslyn **5.6.0** (+ `Microsoft.CodeAnalysis.Analyzers` 5.3.0, the minimum Roslyn 5.6 requires), `EnforceExtendedAnalyzerRules=true`. |
 | `TestSmells/TestSmells.CodeFixes` | netstandard2.0 | **Code fix providers.** References the analyzer project (uses each analyzer's `DiagnosticId`). `RootNamespace` is `TestSmells`. |
 | `TestSmells/TestSmells.Test` | net10.0 | MSTest 3.1.1 + `Microsoft.CodeAnalysis.CSharp.{Analyzer,CodeFix}.Testing` 1.1.4 (the `.MSTest` variants are deprecated). |
-| `TestSmells/TestSmells.TestCorpus` | net10.0 | The C# input files ("corpus") the analyzer tests use, one folder per smell. **Nothing is compiled or run here**: the files are listed as `None` items so they show up in Solution Explorer (see Test architecture). |
-| `TestSmells/TestSmells.TestFixesCorpus` | net10.0 | Same idea for what only the code fix tests use: the `...Fixed.cs` expected results and the inputs no analyzer test reads. Also nothing compiled. |
+| `TestSmells/TestSmells.TestCorpus` | net10.0 | The C# input files ("corpus") the analyzer tests use, one folder per smell. **Compiled, and it has the MSTest adapter, so Test Explorer / `dotnet test` find its 253 tests, which are not meant to pass** (146 fail, see Test architecture). |
+| `TestSmells/TestSmells.TestFixesCorpus` | net10.0 | Same idea for what only the code fix tests use: the `...Fixed.cs` expected results and the inputs no analyzer test reads. **Not compiled** (they are listed as `None` items so they show up in Solution Explorer): an input and its `...Fixed.cs` share class names. |
 | `TestSmells/TestSmells.Package` | netstandard2.0 | Packs both DLLs into `analyzers/dotnet/cs` (`GeneratePackageOnBuild`, id `TestSmells`, v2.0.0). |
 | `TestSmells/TestSmells.Vsix` | net472 | VSIX wrapper, targets Visual Studio **18.12+** (amd64, `[18.12,19.0)`); built with Visual Studio's MSBuild, not `dotnet build` (see Build & test). |
 | `TestSmells.Console` | net10.0 | CLI (`CommandLineParser`, `Microsoft.Build.Locator`, `Workspaces.MSBuild`). References analyzer project only. |
@@ -156,6 +156,7 @@ added back explicitly.
 ```bash
 dotnet build TestSmells/TestSmells.Test/TestSmells.Test.csproj     # analyzers + code fixes + tests (verified: 0 errors)
 dotnet build TestSmells.Console/TestSmells.Console.csproj          # CLI (verified: 0 errors)
+dotnet build TestSmells/TestSmells.TestCorpus/TestSmells.TestCorpus.csproj   # checks that every corpus file compiles (verified: 0 warnings, 0 errors); its tests are not meant to pass, don't run them blindly (see Test architecture)
 dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj     # full suite: 269 tests, ~30 s
 dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj --filter "FullyQualifiedName~EagerTest"
 dotnet run --project TestSmells.Console -- -s <path\to\solution.sln> -o out.csv -m methods.csv
@@ -176,9 +177,19 @@ nuget.org source still applies).
   `AssertionRoulette` and `MagicNumber` are split into several test classes
   and have large generated-looking corpora (`AssertionRoulette/<Assert|CollectionAssert|StringAssert>/<Method>/{MessageBoth,NoMessageBoth}.cs`,
   `MagicNumber/AreEqual/<TypeA><TypeB>[L].cs`).
-- **The corpus files are test input, not code, and nothing compiles them** (both csproj files have `EnableDefaultCompileItems=false` and list the
-  `.cs` files as `None` items, so they show up in Solution Explorer). They cannot be compiled together: over 200 of them define the same `Corpus.UnitTest`, and a code fix
-  input and its `...Fixed.cs` file must define the same type (a fix does not rename classes), which is why those live in their own project.
+- **The corpus files are test input, not code.** `TestSmells.TestCorpus` does compile (`dotnet build TestSmells/TestSmells.TestCorpus/TestSmells.TestCorpus.csproj`, 0 warnings),
+  so the compiler checks the files: it references `Microsoft.NET.Test.Sdk` 18.12.0, `MSTest.TestAdapter` and `MSTest.TestFramework` 3.1.1 (same versions as `TestSmells.Test`; 3.1.1 is
+  also what the tests compile the corpus against, keep them in step). **Its tests are not meant to pass**: running it finds 253 tests, of which 146 fail (assertions on
+  purpose-built content, objects compared by reference, files that do not exist), 101 pass and 6 are ignored. **Some touch the disk**: the `MysteryGuest` ones read and write the hard-coded
+  `C:\Program Files\AMD\atikmdag_dce.log` (22 tests run them; they fail where that folder is missing or not writable, but would create, truncate or overwrite the file where it is
+  writable), so never run the corpus tests as a whole on an unknown machine, and not via `dotnet test TestSmells.sln` either; filter with `--filter "FullyQualifiedName!~MysteryGuest"`
+  (verified once here, where `C:\Program Files\AMD` does not exist: nothing was created). The compile warnings the corpus triggers on purpose (`CS0078`, `CS0219`, `CS0414`) are suppressed in its csproj. Every class in it has a **unique name: the folder
+  path and the file name joined with `_`** (`MagicNumber/AreEqual/ObjObj.cs` defines `Corpus.MagicNumber_AreEqual_ObjObj`; helper classes get `_<Helper>`, e.g. `..._ObjObj_Car`;
+  namespaces were left as they were); **keep new classes unique, or the project stops compiling** (a duplicate gives `CS0101`). `TestSmells.TestFixesCorpus` is not compiled
+  (`EnableDefaultCompileItems=false`, the `.cs` files are `None` items so they show up in Solution Explorer). The console tool analyzes `TestCorpus` too when run on this
+  solution; `TestSmells.TestCorpus/.editorconfig` silences all 14 smells so they count as "hidden" (add a line there for every new smell). A code fix input and its `...Fixed.cs` file must define the same type (a fix does not rename classes), which is why the expected results
+  live in `TestFixesCorpus`, where `X.cs` and `XFixed.cs` share class names and cannot be compiled together; when you rename a class in a `TestCorpus` input that has a fix
+  test, rename it in the `...Fixed.cs` file too (`SameIdentifierFixed.cs` and `SameButWithCommentsFixed.cs` are separate files for that reason).
   Each test compiles just the files it reads. There is no project reference from `TestSmells.Test`; it reads the files from disk. A new smell folder or file
   needs no csproj change (the glob is `**\*.cs`).
 - **`SmellVerifier.cs`** is the helper the tests use (`using static TestSmells.Test.SmellVerifier;`). A test is one expression:
@@ -212,7 +223,7 @@ nuget.org source still applies).
 2. Expose `internal static DiagnosticDescriptor Rule` and the registration/analysis method; add the rule to `ListOfDiagnostics()` and register it in
    `AnalyzerCompendium` inside the test-method symbol-start action.
 3. Optional fix: add `<Smell>/…CodeFixProvider.cs` + `CodeFixResources.resx` in `TestSmells.CodeFixes` (and csproj entries).
-4. Tests: `TestSmells.Test/<Smell>/…UnitTests.cs` written with `SmellVerifier` (see Test architecture) and its corpus files in `TestSmells.TestCorpus/<Smell>/` (code fix cases, input plus `...Fixed.cs`, in `TestSmells.TestFixesCorpus/<Smell>/`; no csproj or `TestOptions` change is needed).
+4. Tests: `TestSmells.Test/<Smell>/…UnitTests.cs` written with `SmellVerifier` (see Test architecture) and its corpus files in `TestSmells.TestCorpus/<Smell>/` (each class named `<Smell>_<folders>_<file>`; code fix cases, input plus `...Fixed.cs`, in `TestSmells.TestFixesCorpus/<Smell>/`; no csproj or `TestOptions` change is needed), plus a `dotnet_diagnostic.<Smell>.severity = silent` line in `TestSmells.TestCorpus/.editorconfig`.
 5. Update `README.md` tables.
 
 ## Conventions & gotchas
@@ -231,7 +242,8 @@ nuget.org source still applies).
 - **The build is warning-free** (`dotnet build` of the test, console and package projects reports 0 warnings; the VSIX build also shows none). Keep it that way. The only
   suppressions are deliberate and commented in the csproj files: `RS2008` (no analyzer release tracking) in `TestSmells.csproj`, `NU1701` (Visual Studio SDK
   packages are .NET Framework assemblies used from netstandard2.0; a project's `NoWarn` for it propagates to the projects that reference it) in `TestSmells.CodeFixes.csproj`,
-  and `MSB3277` (benign `System.Collections.Immutable` mismatch) in `TestSmells.Test.csproj`. The console project has nullable reference types enabled, so keep it clean of `CS86xx`.
+  `MSB3277` (benign `System.Collections.Immutable` mismatch) in `TestSmells.Test.csproj`, and `CS0078`/`CS0219`/`CS0414` (the corpus is sloppy code on purpose) in
+  `TestSmells.TestCorpus.csproj`. The console project has nullable reference types enabled, so keep it clean of `CS86xx`.
 - `AssertionRouletteCodeFixProvider`'s `CustomOperation.Apply` starts the editor-selection step as fire-and-forget (no `async void`, exceptions swallowed) so that
   selecting text can never block or crash the host while applying the fix.
 - Many source files start with a UTF-8 BOM; preserve a file's existing BOM/line endings when editing.

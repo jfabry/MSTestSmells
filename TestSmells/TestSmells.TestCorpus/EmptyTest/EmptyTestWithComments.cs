@@ -3,7 +3,7 @@
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest2
+    public class EmptyTest_EmptyTestWithComments
     {
         [TestMethod]
         public void TestMethod1()

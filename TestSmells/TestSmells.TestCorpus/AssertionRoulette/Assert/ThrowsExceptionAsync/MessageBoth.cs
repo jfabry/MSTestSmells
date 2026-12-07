@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest
+    public class AssertionRoulette_Assert_ThrowsExceptionAsync_MessageBoth
     {
         public static async Task asyncMethod()
         {

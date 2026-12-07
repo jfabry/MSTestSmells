@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Corpus
 {
     [TestClass]
-    public class UnitTest3
+    public class ConditionalTest_TernaryIf
     {
         [TestMethod]
         public void TestMethod1()
