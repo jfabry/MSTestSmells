@@ -185,15 +185,17 @@ namespace TestSmells.Test
 
     /// <summary>
     /// Access to the corpus: the C# files, one folder per smell, that the tests feed to the analyzers.
-    /// They live in the TestSmells.TestCorpus project (a sibling of this one) and are test input, not code: that project does not compile them.
+    /// They live in two projects that are siblings of this one, and are test input, not code: those projects do not compile them.
+    /// TestSmells.TestCorpus has the inputs the analyzer tests use (a code fix test reads its input from there too, when an analyzer test
+    /// also uses it); TestSmells.TestFixesCorpus has the files only the code fix tests use (the <c>...Fixed.cs</c> expected results and
+    /// the inputs no analyzer test reads).
     /// </summary>
     internal static class Corpus
     {
-        private const string CorpusProject = "TestSmells.TestCorpus";
+        private static readonly string CorpusDirectory = FindProjectDirectory("TestSmells.TestCorpus");
+        private static readonly string FixesCorpusDirectory = FindProjectDirectory("TestSmells.TestFixesCorpus");
 
-        private static readonly string CorpusDirectory = FindCorpusDirectory();
-
-        /// <summary>Reads a corpus file as text.</summary>
+        /// <summary>Reads a file of the analyzer corpus (TestSmells.TestCorpus) as text.</summary>
         /// <param name="smell">The smell's folder name in the corpus project, e.g. <c>"EagerTest"</c>.</param>
         /// <param name="pathInCorpus">The path inside that smell's folder, one part per folder, ending with the file name.</param>
         /// <returns>The file's text.</returns>
@@ -203,19 +205,29 @@ namespace TestSmells.Test
         public static string Read(string smell, params string[] pathInCorpus)
             => File.ReadAllText(Path.Combine(new[] { CorpusDirectory, smell }.Concat(pathInCorpus).ToArray()));
 
-        // Walks up from the build output until a folder has the corpus project as a child (this project's parent folder).
-        private static string FindCorpusDirectory()
+        /// <summary>Reads a file of the code fix corpus (TestSmells.TestFixesCorpus) as text.</summary>
+        /// <param name="smell">The smell's folder name in the fixes corpus project, e.g. <c>"EagerTest"</c>.</param>
+        /// <param name="pathInCorpus">The path inside that smell's folder, one part per folder, ending with the file name.</param>
+        /// <returns>The file's text.</returns>
+        /// <example>
+        /// <c>Corpus.ReadFix("EmptyTest", "EmptytestFixed.cs")</c> reads <c>TestSmells.TestFixesCorpus/EmptyTest/EmptytestFixed.cs</c>.
+        /// </example>
+        public static string ReadFix(string smell, params string[] pathInCorpus)
+            => File.ReadAllText(Path.Combine(new[] { FixesCorpusDirectory, smell }.Concat(pathInCorpus).ToArray()));
+
+        // Walks up from the build output until a folder has the project as a child (this project's parent folder).
+        private static string FindProjectDirectory(string project)
         {
             for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
             {
-                var candidate = Path.Combine(directory.FullName, CorpusProject);
-                if (File.Exists(Path.Combine(candidate, CorpusProject + ".csproj")))
+                var candidate = Path.Combine(directory.FullName, project);
+                if (File.Exists(Path.Combine(candidate, project + ".csproj")))
                 {
                     return candidate;
                 }
             }
 
-            throw new InvalidOperationException("Could not find the " + CorpusProject + " project above " + AppContext.BaseDirectory);
+            throw new InvalidOperationException("Could not find the " + project + " project above " + AppContext.BaseDirectory);
         }
     }
 }

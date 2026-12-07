@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Holds the C# files that only the code fix tests in TestSmells.Test use, one folder per smell: the `...Fixed.cs` files with the
+    expected result of a fix, and the inputs no analyzer test reads. An input that an analyzer test also reads stays in the sibling
+    project TestSmells.TestCorpus (the fix test reads its input from there and its expected result from here). This project exists
+    so that all of them show up in Solution Explorer and can be edited there.
+
+    The files are deliberately NOT compiled, and nothing builds from or runs in this project: they are test inputs, and an input
+    and its `...Fixed.cs` file define the same type (a code fix does not rename classes), so they cannot be compiled into one
+    assembly (this is also why the expected results are kept apart from the analyzer inputs). They show up as `None` items; every test compiles just the files it needs. TestSmells.Test reads them from this
+    folder at run time (see `Corpus.ReadFix` in SmellVerifier.cs); there is no project reference between the two.
+    The analyzer tests' files are in the sibling project TestSmells.TestCorpus.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The SDK removes .cs files from its default None items, so list them explicitly to make them show up in Solution Explorer. -->
+    <None Include="**\*.cs" Exclude="$(DefaultItemExcludes);$(DefaultExcludesInProjectFolder)" />
+  </ItemGroup>
+</Project>

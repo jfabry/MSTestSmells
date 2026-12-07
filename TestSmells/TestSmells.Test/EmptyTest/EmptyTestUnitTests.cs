@@ -11,6 +11,7 @@ namespace TestSmells.Test.EmptyTest
         private const string Smell = "EmptyTest";
 
         private static string Source(string file) => Corpus.Read(Smell, file);
+        private static string FixSource(string file) => Corpus.ReadFix(Smell, file);
 
         [TestMethod]
         public Task EmptyTestReported() =>
@@ -41,12 +42,12 @@ namespace TestSmells.Test.EmptyTest
 
         [TestMethod]
         public Task EmptyTestFixed() =>
-            VerifyFixAsync<EmptyTestCodeFix>(Smell, Source("Emptytest.cs"), Source("EmptytestFixed.cs"),
+            VerifyFixAsync<EmptyTestCodeFix>(Smell, Source("Emptytest.cs"), FixSource("EmptytestFixed.cs"),
                 Diag(Smell, At(9, 21, 9, 32), "TestMethod1"));
 
         [TestMethod]
         public Task EmptyTestWithCommentFixed() =>
-            VerifyFixAsync<EmptyTestCodeFix>(Smell, Source("EmptyTestWithComments.cs"), Source("EmptyTestWithCommentsFixed.cs"),
+            VerifyFixAsync<EmptyTestCodeFix>(Smell, Source("EmptyTestWithComments.cs"), FixSource("EmptyTestWithCommentsFixed.cs"),
                 Diag(Smell, At(9, 21, 9, 32), "TestMethod1"));
     }
 }

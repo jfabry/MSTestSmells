@@ -10,11 +10,11 @@ namespace TestSmells.Test.AssertionRoulette
     {
         private const string Smell = "AssertionRoulette";
 
-        private static string Source(string file) => Corpus.Read(Smell, "Codefix", file);
+        private static string FixSource(string file) => Corpus.ReadFix(Smell, file);
 
         [TestMethod]
         public Task CodeFixTest() =>
-            VerifyFixAsync<AssertionRouletteCodeFix>(Smell, Source("NoMessageFirst.cs"), Source("NoMessageFirstFixed.cs"),
+            VerifyFixAsync<AssertionRouletteCodeFix>(Smell, FixSource("NoMessageFirst.cs"), FixSource("NoMessageFirstFixed.cs"),
                 Diag(Smell, At(13, 13, 13, 39), "AreEqual"));
     }
 }

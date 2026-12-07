@@ -11,13 +11,14 @@ namespace TestSmells.Test.EagerTest
         private const string Smell = "EagerTest";
 
         private static string Source(string file) => Corpus.Read(Smell, file);
+        private static string FixSource(string file) => Corpus.ReadFix(Smell, file);
 
         // In every diagnostic below: the primary location is the test method's name; the additional locations are the
         // test method's name again, then each assertion.
 
         [TestMethod]
         public Task SimpleEagerTest() =>
-            VerifyFixAsync<EagerTestCodeFix>(Smell, Source("SimpleEagerTest.cs"), Source("SimpleEagerTestFixed.cs"),
+            VerifyFixAsync<EagerTestCodeFix>(Smell, Source("SimpleEagerTest.cs"), FixSource("SimpleEagerTestFixed.cs"),
                 Diag(Smell, At(10, 21, 10, 32), "TestMethod1", "Contains, Equals")
                     .WithAdditionalLocation(At(10, 21, 10, 32))  // method name
                     .WithAdditionalLocation(At(15, 13, 15, 41))  // 1st assert
@@ -25,7 +26,7 @@ namespace TestSmells.Test.EagerTest
 
         [TestMethod]
         public Task LocalVarEagerTest() =>
-            VerifyFixAsync<EagerTestCodeFix>(Smell, Source("LocalVarEagerTest.cs"), Source("LocalVarEagerTestFixed.cs"),
+            VerifyFixAsync<EagerTestCodeFix>(Smell, Source("LocalVarEagerTest.cs"), FixSource("LocalVarEagerTestFixed.cs"),
                 Diag(Smell, At(10, 21, 10, 32), "TestMethod1", "Contains, Equals")
                     .WithAdditionalLocation(At(10, 21, 10, 32))  // method name
                     .WithAdditionalLocation(At(18, 13, 18, 31))  // 1st assert
@@ -33,7 +34,7 @@ namespace TestSmells.Test.EagerTest
 
         [TestMethod]
         public Task MultipleArguments() =>
-            VerifyFixAsync<EagerTestCodeFix>(Smell, Source("MultipleArguments.cs"), Source("MultipleArgumentsFixed.cs"),
+            VerifyFixAsync<EagerTestCodeFix>(Smell, FixSource("MultipleArguments.cs"), FixSource("MultipleArgumentsFixed.cs"),
                 Diag(Smell, At(10, 21, 10, 32), "TestMethod1", "Contains, Equals")
                     .WithAdditionalLocation(At(10, 21, 10, 32))  // method name
                     .WithAdditionalLocation(At(16, 13, 16, 67))  // 1st assert
@@ -41,7 +42,7 @@ namespace TestSmells.Test.EagerTest
 
         [TestMethod]
         public Task LocalVarEagerTestTrivia() =>
-            VerifyFixAsync<EagerTestCodeFix>(Smell, Source("LocalVarEagerTestTrivia.cs"), Source("LocalVarEagerTestTriviaFixed.cs"),
+            VerifyFixAsync<EagerTestCodeFix>(Smell, FixSource("LocalVarEagerTestTrivia.cs"), FixSource("LocalVarEagerTestTriviaFixed.cs"),
                 Diag(Smell, At(10, 21, 10, 32), "TestMethod1", "Contains, Equals")
                     .WithAdditionalLocation(At(10, 21, 10, 32))  // method name
                     .WithAdditionalLocation(At(18, 13, 18, 36))  // 1st assert

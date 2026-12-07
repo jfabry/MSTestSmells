@@ -11,15 +11,16 @@ namespace TestSmells.Test.RedundantAssertion
         private const string Smell = "RedundantAssertion";
 
         private static string Source(string file) => Corpus.Read(Smell, file);
+        private static string FixSource(string file) => Corpus.ReadFix(Smell, file);
 
         [TestMethod]
         public Task SameIdentifier() =>
-            VerifyFixAsync<RedundantAssertionCodeFix>(Smell, Source("SameIdentifier.cs"), Source("SameIdentifierFixed.cs"),
+            VerifyFixAsync<RedundantAssertionCodeFix>(Smell, Source("SameIdentifier.cs"), FixSource("SameIdentifierFixed.cs"),
                 Diag(Smell, At(13, 13, 13, 34), "TestMethod1", "AreEqual"));
 
         [TestMethod]
         public Task DeletesComments() =>
-            VerifyFixAsync<RedundantAssertionCodeFix>(Smell, Source("SameButWithComments.cs"), Source("SameIdentifierFixed.cs"),
+            VerifyFixAsync<RedundantAssertionCodeFix>(Smell, Source("SameButWithComments.cs"), FixSource("SameIdentifierFixed.cs"),
                 Diag(Smell, At(13, 13, 13, 44), "TestMethod1", "AreEqual"));
     }
 }

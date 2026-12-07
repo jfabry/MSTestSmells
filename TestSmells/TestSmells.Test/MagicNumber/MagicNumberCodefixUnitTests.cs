@@ -10,7 +10,7 @@ namespace TestSmells.Test.MagicNumber
     {
         private const string Smell = "MagicNumber";
 
-        private static string Source(string file) => Corpus.Read(Smell, "Codefix", file);
+        private static string FixSource(string file) => Corpus.ReadFix(Smell, file);
 
         /*
          * Tests are named by the type of value given to the assertion method
@@ -23,22 +23,22 @@ namespace TestSmells.Test.MagicNumber
 
         [TestMethod]
         public Task CodefixIntLInt() =>
-            VerifyFixAsync<MagicNumberCodeFix>(Smell, Source("IntLInt.cs"), Source("IntLIntFixed.cs"),
+            VerifyFixAsync<MagicNumberCodeFix>(Smell, FixSource("IntLInt.cs"), FixSource("IntLIntFixed.cs"),
                 Diag(Smell, At(12, 29, 12, 30), "AreEqual", "1"));
 
         [TestMethod]
         public Task CodefixIntIntL() =>
-            VerifyFixAsync<MagicNumberCodeFix>(Smell, Source("IntIntL.cs"), Source("IntIntLFixed.cs"),
+            VerifyFixAsync<MagicNumberCodeFix>(Smell, FixSource("IntIntL.cs"), FixSource("IntIntLFixed.cs"),
                 Diag(Smell, At(12, 32, 12, 33), "AreEqual", "2"));
 
         [TestMethod]
         public Task CodefixFloatLFloat() =>
-            VerifyFixAsync<MagicNumberCodeFix>(Smell, Source("FloatLFloat.cs"), Source("FloatLFloatFixed.cs"),
+            VerifyFixAsync<MagicNumberCodeFix>(Smell, FixSource("FloatLFloat.cs"), FixSource("FloatLFloatFixed.cs"),
                 Diag(Smell, At(12, 29, 12, 31), "AreEqual", "1f"));
 
         [TestMethod]
         public Task CodefixIntLCastInt() =>
-            VerifyFixAsync<MagicNumberCodeFix>(Smell, Source("IntLCastInt.cs"), Source("IntLCastIntFixed.cs"),
+            VerifyFixAsync<MagicNumberCodeFix>(Smell, FixSource("IntLCastInt.cs"), FixSource("IntLCastIntFixed.cs"),
                 Diag(Smell, At(12, 29, 12, 35), "AreEqual", "(int)1"));
     }
 }
