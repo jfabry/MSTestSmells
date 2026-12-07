@@ -9,9 +9,9 @@ using System.IO;
 namespace TestProject1
 {
     [TestClass]
-    internal class MysteryGuest_editorconfig_ShouldIgnoreVar
+    public class MysteryGuest_editorconfig_ShouldIgnoreVar
     {
-        [TestMethod]
+        [TestMethod, Ignore("Smell input, not meant to run: it uses a hard-coded file path")]
         public void TestMethod()
         {
             var path = @"C:\Program Files\AMD\atikmdag_dce.log";

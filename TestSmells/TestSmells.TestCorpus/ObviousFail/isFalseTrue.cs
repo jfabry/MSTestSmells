@@ -6,7 +6,7 @@ using System.Text;
 namespace TestSmells.Test.ObviousFail.Corpus
 {
     [TestClass]
-    internal class ObviousFail_isFalseTrue
+    public class ObviousFail_isFalseTrue
     {
         [TestMethod]
         public void TestMethod2()

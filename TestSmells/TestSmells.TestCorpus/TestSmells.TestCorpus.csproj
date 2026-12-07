@@ -5,11 +5,9 @@
     and can be run as tests (they have the MSTest adapter, so Test Explorer and `dotnet test` find them).
 
     The tests are NOT meant to pass: the corpus is code to be analyzed, not tested. Many of them fail on purpose-built
-    content (`Assert.Fail`, objects compared by reference, files that do not exist). Some touch the disk: the MysteryGuest
-    ones read and write the hard-coded path C:\Program Files\AMD\atikmdag_dce.log, which fails where that folder does not
-    exist or is not writable but would create, truncate or overwrite that file where it is. Do not run them as a whole
-    (including `dotnet test` on the solution) on a machine where that could do damage; filter them out, e.g. with
-    the test filter `FullyQualifiedName!~MysteryGuest`.
+    content (`Assert.Fail`, objects compared by reference). Every test that reads or writes a hard-coded path (all the
+    MysteryGuest ones, which use C:\Program Files\AMD\atikmdag_dce.log) is marked [Ignore], so running the project, or
+    `dotnet test` on the solution, never touches the disk. A new test that uses a hard-coded path must get the same [Ignore].
 
     TestSmells.Test reads the files from this folder at run time (see `Corpus.Read` in SmellVerifier.cs) and compiles
     just the one file each test needs; there is no project reference between the two.

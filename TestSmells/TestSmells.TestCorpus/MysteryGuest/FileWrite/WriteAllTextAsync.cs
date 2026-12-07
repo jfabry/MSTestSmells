@@ -6,8 +6,8 @@ namespace Corpus
     [TestClass]
     public class MysteryGuest_FileWrite_WriteAllTextAsync
     {
-        [TestMethod]
-        public async void TestMethod()
+        [TestMethod, Ignore("Smell input, not meant to run: it uses a hard-coded file path")]
+        public async System.Threading.Tasks.Task TestMethod()
         {
             var path = @"C:\Program Files\AMD\atikmdag_dce.log";
             string text = "foo";

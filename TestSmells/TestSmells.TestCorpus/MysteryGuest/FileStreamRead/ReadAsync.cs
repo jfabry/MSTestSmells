@@ -7,8 +7,8 @@ namespace Corpus
     [TestClass]
     public class MysteryGuest_FileStreamRead_ReadAsync
     {
-        [TestMethod]
-        public async void TestMethod()
+        [TestMethod, Ignore("Smell input, not meant to run: it uses a hard-coded file path")]
+        public async System.Threading.Tasks.Task TestMethod()
         {
             var path = @"C:\Program Files\AMD\atikmdag_dce.log";
             var file = new FileStream(path, FileMode.Open);
