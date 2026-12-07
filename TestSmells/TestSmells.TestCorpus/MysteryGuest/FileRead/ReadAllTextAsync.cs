@@ -9,7 +9,7 @@ namespace Corpus
         [TestMethod, Ignore("Smell input, not meant to run: it uses a hard-coded file path")]
         public async System.Threading.Tasks.Task TestMethod()
         {
-            var path = @"C:\Program Files\AMD\atikmdag_dce.log";
+            var path = @"C:\tmp\fake.log";
             var data = await File.ReadAllTextAsync(path);
 
             Assert.AreEqual(data, "1324");

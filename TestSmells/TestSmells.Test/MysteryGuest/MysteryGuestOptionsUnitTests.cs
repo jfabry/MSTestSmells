@@ -12,7 +12,7 @@ namespace TestSmells.Test.MysteryGuest
         private static string Source(string file) => Corpus.Read(Smell, "editorconfig", file);
 
         private const string IgnoredFilesOption =
-            "dotnet_diagnostic.MysteryGuest.IgnoredFiles = C:\\Program Files\\AMD\\atikmdag_dce.log, C:\\Program Files\\AMD\\atikmdag_dceb.log";
+            "dotnet_diagnostic.MysteryGuest.IgnoredFiles = C:\\tmp\\fake.log, C:\\tmp\\fakeb.log";
 
         [TestMethod]
         public Task ShouldIgnoreVar() =>

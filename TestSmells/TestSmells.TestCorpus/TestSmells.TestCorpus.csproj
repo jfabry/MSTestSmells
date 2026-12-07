@@ -6,7 +6,7 @@
 
     The tests are NOT meant to pass: the corpus is code to be analyzed, not tested. Many of them fail on purpose-built
     content (`Assert.Fail`, objects compared by reference). Every test that reads or writes a hard-coded path (all the
-    MysteryGuest ones, which use C:\Program Files\AMD\atikmdag_dce.log) is marked [Ignore], so running the project, or
+    MysteryGuest ones, which use C:\tmp\fake.log) is marked [Ignore], so running the project, or
     `dotnet test` on the solution, never touches the disk. A new test that uses a hard-coded path must get the same [Ignore].
 
     TestSmells.Test reads the files from this folder at run time (see `Corpus.Read` in SmellVerifier.cs) and compiles

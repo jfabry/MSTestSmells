@@ -9,7 +9,7 @@ namespace Corpus
         [TestMethod, Ignore("Smell input, not meant to run: it uses a hard-coded file path")]
         public void TestMethod()
         {
-            var path = @"C:\Program Files\AMD\atikmdag_dce.log";
+            var path = @"C:\tmp\fake.log";
             byte[] bytes = { 1, 1, 1, 2, 3 };
             File.WriteAllBytes(path, bytes);
             var data = File.ReadAllBytes(path);

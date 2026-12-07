@@ -14,7 +14,7 @@ namespace TestProject1
         [TestMethod, Ignore("Smell input, not meant to run: it uses a hard-coded file path")]
         public void TestMethod()
         {
-            var data = File.ReadAllLines(@"C:\Program Files\AMD\atikmdag_dce.log");
+            var data = File.ReadAllLines(@"C:\tmp\fake.log");
 
             Assert.IsNotNull(data);
         }
