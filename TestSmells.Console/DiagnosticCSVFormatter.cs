@@ -4,7 +4,6 @@ using Microsoft.CodeAnalysis;
 using System.Globalization;
 
 using System.Diagnostics;
-using System.Runtime.CompilerServices;
 
 namespace TestSmells.Console
 {
@@ -141,16 +140,5 @@ namespace TestSmells.Console
             return new InvalidOperationException(output);
         }
 
-        internal static Exception Unreachable([CallerFilePath] string? path = null, [CallerLineNumber] int line = 0)
-            => new InvalidOperationException($"This program location is thought to be unreachable. File='{path}' Line={line}");
-
-        /// <summary>
-        /// Determine if an exception was an <see cref="OperationCanceledException"/>, and that the provided token caused the cancellation.
-        /// </summary>
-        /// <param name="exception">The exception to test.</param>
-        /// <param name="cancellationToken">Checked to see if the provided token was cancelled.</param>
-        /// <returns><see langword="true"/> if the exception was an <see cref="OperationCanceledException" /> and the token was canceled.</returns>
-        internal static bool IsCurrentOperationBeingCancelled(Exception exception, CancellationToken cancellationToken)
-            => exception is OperationCanceledException && cancellationToken.IsCancellationRequested;
     }
 }

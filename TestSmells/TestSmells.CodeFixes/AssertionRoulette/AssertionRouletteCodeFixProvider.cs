@@ -12,7 +12,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using static Microsoft.CodeAnalysis.CSharp.SyntaxFactory;
 using Document = Microsoft.CodeAnalysis.Document;
-using Microsoft.VisualStudio.TextManager.Interop;
 using EnvDTE80;
 using Microsoft.CodeAnalysis.Text;
 using System.Collections.Generic;
@@ -105,7 +104,6 @@ namespace TestSmells.AssertionRoulette
         [Import]
         internal SVsServiceProvider ServiceProvider { get; set; }
         private static DTE2 DTE;
-        public static readonly IVsTextManager TextManager;
 
 
         public sealed override ImmutableArray<string> FixableDiagnosticIds

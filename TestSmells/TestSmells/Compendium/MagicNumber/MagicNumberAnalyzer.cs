@@ -47,7 +47,6 @@ namespace TestSmells.Compendium.MagicNumber
                 if (!TestUtils.MethodIsInList(targetMethod, assertionMethods)) { return; }
 
                 var argumentList = invocation.Arguments;
-                //if (argumentList.Length < 2) return;
 
                 var expectedArg = argumentList[0].Syntax;
                 var actualArg = argumentList[1].Syntax;

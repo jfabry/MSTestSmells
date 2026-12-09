@@ -36,12 +36,6 @@ namespace TestSmells.ObviousFail
             var diagnostic = context.Diagnostics.First();
             var diagnosticSpan = diagnostic.Location.SourceSpan;
 
-            //var semanticModel = await context.Document.GetSemanticModelAsync(context.CancellationToken);
-            //var AssertClass = semanticModel.Compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.Assert");
-            //if (AssertClass != null) return;
-            //var failMethod = AssertClass.GetMembers("Fail").FirstOrDefault();
-            //if (failMethod != null) return;
-
             // Find the type declaration identified by the diagnostic.
             var invocation = root.FindToken(diagnosticSpan.Start).Parent.AncestorsAndSelf().OfType<InvocationExpressionSyntax>().First();
 

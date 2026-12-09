@@ -87,33 +87,7 @@ namespace TestSmells.MagicNumber
             
             var newdocument = document.WithSyntaxRoot(editor.GetChangedRoot());
 
-            //var constantValue = 
             return newdocument;
-        }
-
-        private LocalDeclarationStatementSyntax MakeLocalDeclaration(SyntaxToken identifier, ExpressionSyntax argumentValue, SyntaxNode type) {
-
-
-
-            return LocalDeclarationStatement(
-                                    VariableDeclaration(PredefinedType(Token(type.Kind())
-                                        ))
-                                    .WithVariables(
-                                        SingletonSeparatedList<VariableDeclaratorSyntax>(
-                                            VariableDeclarator(identifier)
-                                            .WithInitializer(
-                                                EqualsValueClause(
-                                                    argumentValue)
-                                                .WithEqualsToken(
-                                                    Token(
-                                                        TriviaList(Space),
-                                                        SyntaxKind.EqualsToken,
-                                                        TriviaList(Space)))))))
-                                .WithModifiers(
-                                        TokenList(
-                                            Token(SyntaxKind.ConstKeyword)))
-                                .WithSemicolonToken(Token(SyntaxKind.SemicolonToken))
-                                .WithAdditionalAnnotations(Formatter.Annotation);
         }
     }
 }

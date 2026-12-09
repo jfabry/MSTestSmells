@@ -25,9 +25,7 @@ namespace TestSmells.Console
                         File.Delete(outputPath);
                     }
                     FileStream fs = File.Create(outputPath);
-                    var writer = new StreamWriter(fs);
-                    //writer.AutoFlush = true;
-                    WriteOut = writer;
+                    WriteOut = new StreamWriter(fs); 
                     System.Console.WriteLine($"\tWriting to {Path.GetFullPath(outputPath)}");
                 }
                 catch (Exception ex)

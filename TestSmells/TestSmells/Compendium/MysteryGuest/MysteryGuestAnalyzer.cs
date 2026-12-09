@@ -104,15 +104,6 @@ namespace TestSmells.Compendium.MysteryGuest
                 FileClass = fileClass;
                 FileStreamClass = fileStreamClass;
             }
-
-            /// <summary>
-            /// True if File or FileStream could not be found, or if no read methods, or no write methods, were found at all (across
-            /// both types).
-            /// </summary>
-            public bool Error()
-            {
-                return FileClass is null || FileStreamClass is null || WriteMethods.Length == 0 || ReadMethods.Length == 0;
-            }
         }
 
 
