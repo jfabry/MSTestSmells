@@ -55,5 +55,15 @@ namespace TestSmells.Test.ObviousFail
         public Task NamedConditionAfterMessageIsReported() =>
             VerifyAsync(Smell, Source("NamedConditionAfterMessage.cs"),
                 Diag(Smell, At(11, 13, 11, 58), "Assert.IsFalse(message: \"x\", condition: true)"));
+
+        // A constant expression is as obvious a failure as a literal: a comparison of literals, a negation and a const field are
+        // reported. A constant with the value that passes (IsTrue(true), IsFalse(false)) and a condition that is not a constant
+        // are not.
+        [TestMethod]
+        public Task ConstantExpressionsAreReported() =>
+            VerifyAsync(Smell, Source("ConstantExpression.cs"),
+                Diag(Smell, At(14, 13, 14, 33), "Assert.IsTrue(1 > 2)"),
+                Diag(Smell, At(15, 13, 15, 35), "Assert.IsFalse(!false)"),
+                Diag(Smell, At(16, 13, 16, 36), "Assert.IsTrue(Disabled)"));
     }
 }

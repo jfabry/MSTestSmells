@@ -29,7 +29,7 @@ The analyzers target the MSTest 3.x assertion API (`Microsoft.VisualStudio.TestT
 | Redundant Assertion    | The test has an assertion which checks the equality of an object with itself.      |
 | Sleepy Test            | The test uses the sleep() function.                                                |
 | Unknown Test           | The test does not have any assertion.                                              |
-| Obvious Fail           | The test has IsTrue(false) or IsFalse(true) assertions.                            |
+| Obvious Fail           | The test has IsTrue(false) or IsFalse(true) assertions (also as a constant expression).|
 
 ## Fixed Smells
 | Test smell      | Description                                                                               |

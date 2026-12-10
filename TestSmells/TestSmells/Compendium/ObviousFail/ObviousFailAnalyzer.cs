@@ -32,10 +32,10 @@ namespace TestSmells.Compendium.ObviousFail
 
         /// <summary>
         /// Returns an action that reports <c>Assert.IsTrue(false)</c> and <c>Assert.IsFalse(true)</c>: an assertion whose
-        /// <c>condition</c> argument is the literal that makes it fail. The argument is found by its parameter, so it does not matter
-        /// where it is written (<c>message: "x", condition: true</c>), and parentheses around the literal are ignored. Only a literal
-        /// counts, not a constant expression such as <c>!true</c> or a <c>const</c> field. The message shows the invocation text, with
-        /// tabs replaced by four spaces.
+        /// <c>condition</c> argument is a constant expression with the value that makes it fail: a literal, but also <c>!true</c>,
+        /// <c>1 &gt; 2</c> or a <c>const</c> field, as the compiler evaluates it. The argument is found by its parameter, so it does
+        /// not matter where it is written (<c>message: "x", condition: true</c>). The message shows the invocation text, with tabs
+        /// replaced by four spaces.
         /// </summary>
         internal static Action<OperationAnalysisContext> AnalyzeAssertions(ISymbol[] assertionMethods)
         {
@@ -49,17 +49,11 @@ namespace TestSmells.Compendium.ObviousFail
                 var condition = invocation.Arguments.FirstOrDefault(a => a.Parameter?.Name == "condition");
                 if (condition == null) { return; }
 
-                //the literal under any parentheses and implicit conversions (bool to bool?)
-                var value = condition.Value;
-                while (true)
-                {
-                    if (value is IParenthesizedOperation parenthesized) { value = parenthesized.Operand; }
-                    else if (value is IConversionOperation conversion && conversion.IsImplicit) { value = conversion.Operand; }
-                    else { break; }
-                }
-                if (!(value is ILiteralOperation literal) || !(literal.ConstantValue.Value is bool literalValue)) { return; }
+                //the value the compiler computes for the condition, if it is a constant (null for a null bool?, which is no bool)
+                var constant = condition.Value.ConstantValue;
+                if (!constant.HasValue || !(constant.Value is bool conditionValue)) { return; }
 
-                if ((targetMethod.Name == "IsTrue" && !literalValue) || (targetMethod.Name == "IsFalse" && literalValue))
+                if ((targetMethod.Name == "IsTrue" && !conditionValue) || (targetMethod.Name == "IsFalse" && conditionValue))
                 {
                     var diagnosticExpected = Diagnostic.Create(Rule, invocation.Syntax.GetLocation(), properties: TestUtils.MethodNameProperty(context), invocation.Syntax.ToString().Replace("\t", "    "));
                     context.ReportDiagnostic(diagnosticExpected);
