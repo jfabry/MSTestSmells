@@ -66,5 +66,23 @@ namespace TestSmells.Test.DuplicateAssert
                     .WithAdditionalLocation(At(11, 21, 11, 32))
                     .WithAdditionalLocation(At(16, 13, 16, 44))
                     .WithAdditionalLocation(At(18, 16, 18, 43)));
+        // Bug: the equivalence check uses IsEquivalentTo(..., topLevel: true), which ignores the bodies of block lambdas, so these two
+        // assertions, which run different code, are reported as duplicates.
+        [TestMethod, TestCategory("KnownBug")]
+        public Task BlockLambdasWithDifferentBodiesAreNotDuplicates() =>
+            VerifyAsync(Smell, Source("BlockLambdas.cs"));
+
+        // Bug: the assertions are sorted by the text of their location ("SourceFile(path[951..972))"), so an assertion at offset
+        // 1008 sorts before one at offset 951. The group's first assertion, the primary location, the line list and the additional
+        // locations then come out in the wrong order.
+        // Expected: source order. The corpus file's filler comment puts the first assertion at offset 951 and the second one at 1008
+        // (a few characters more with CRLF line endings, which changes nothing: the first is still below 1000, the second above).
+        [TestMethod, TestCategory("KnownBug")]
+        public Task AssertionsAcrossAThousandCharactersAreInSourceOrder() =>
+            VerifyAsync(Smell, Source("AssertionsAcrossAThousandCharacters.cs"),
+                Diag(Smell, At(21, 13, 21, 34), "TestMethod1", "21, 23")
+                    .WithAdditionalLocation(At(16, 21, 16, 32))  // method name
+                    .WithAdditionalLocation(At(21, 13, 21, 34))  // 1st assert
+                    .WithAdditionalLocation(At(23, 13, 23, 34))); // 2nd assert
     }
 }

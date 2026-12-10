@@ -44,5 +44,18 @@ namespace TestSmells.Test.RedundantAssertion
         public Task IsSubsetOf() =>
             VerifyAsync(Smell, Source("IsSubsetOf.cs"),
                 Diag(Smell, At(13, 13, 13, 34), "TestMethod1", "AreEqual"));
+        // Bug: same cause as in DuplicateAssert: the two arguments run different code, but their block lambda bodies are ignored.
+        [TestMethod, TestCategory("KnownBug")]
+        public Task ArgumentsWithDifferentBlockLambdasAreNotRedundant() =>
+            VerifyAsync(Smell, Source("BlockLambdas.cs"));
+
+        // Bug: the argument names take part in the comparison (the syntax is an ArgumentSyntax, "expected: x" is not "actual: x"), so
+        // named arguments hide the redundancy. A parenthesized argument loses its name, so there the same call is reported, and the
+        // result depends on how the call is written.
+        // Expected: names do not matter.
+        [TestMethod, TestCategory("KnownBug")]
+        public Task NamedArgumentsAreComparedByTheirValues() =>
+            VerifyAsync(Smell, Source("NamedArguments.cs"),
+                Diag(Smell, At(12, 13, 12, 52), "TestMethod1", "AreEqual"));
     }
 }
