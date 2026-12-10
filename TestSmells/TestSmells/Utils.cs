@@ -116,7 +116,9 @@ namespace TestSmells
                 }
             }
 
-            return assertionSymbols.ToArray();
+            return assertionSymbols
+                    .Distinct<IMethodSymbol>(SymbolEqualityComparer.Default)
+                    .ToArray();
         }
 
         /// <summary>
