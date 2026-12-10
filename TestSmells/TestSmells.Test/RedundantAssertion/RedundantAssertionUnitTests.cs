@@ -44,8 +44,9 @@ namespace TestSmells.Test.RedundantAssertion
         public Task IsSubsetOf() =>
             VerifyAsync(Smell, Source("IsSubsetOf.cs"),
                 Diag(Smell, At(13, 13, 13, 34), "TestMethod1", "AreEqual"));
-        // Bug: same cause as in DuplicateAssert: the two arguments run different code, but their block lambda bodies are ignored.
-        [TestMethod, TestCategory("KnownBug")]
+
+        // As in DuplicateAssert: arguments that differ only in the body of a block lambda run different code, so they are not redundant.
+        [TestMethod]
         public Task ArgumentsWithDifferentBlockLambdasAreNotRedundant() =>
             VerifyAsync(Smell, Source("BlockLambdas.cs"));
 

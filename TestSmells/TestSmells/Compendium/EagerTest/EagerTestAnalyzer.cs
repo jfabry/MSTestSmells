@@ -75,8 +75,8 @@ namespace TestSmells.Compendium.EagerTest
         /// Methods are dropped when they are declared in System or a namespace below it (System.IO, System.Text, ...) of the
         /// assembly that defines System.Exception (System.Runtime in current reference packs); System types from other assemblies,
         /// such as Enumerable, Console, Regex or List&lt;T&gt;, are kept. If more than one distinct method remains, it reports at the
-        /// test method, with the test method and then the assertions as additional locations. Distinct means distinct constructed
-        /// symbols, so two instantiations of one generic method count as two.
+        /// test method, with the test method and then the assertions as additional locations. Methods are compared by their original
+        /// definition, so two instantiations of one generic method count as one.
         /// </summary>
         internal static Action<OperationBlockAnalysisContext> AnalyzeMethodBody(IMethodSymbol[] relevantAssertions, INamespaceSymbol systemNamespace)
         {
@@ -162,7 +162,7 @@ namespace TestSmells.Compendium.EagerTest
             if (op.Kind == OperationKind.Invocation)
             {
                 var invocation = (IInvocationOperation)op;
-                calledMethods.Add(invocation.TargetMethod);
+                calledMethods.Add(invocation.TargetMethod.OriginalDefinition);
                 invocations.Add(invocation);
             }
         }

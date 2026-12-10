@@ -68,9 +68,8 @@ namespace TestSmells.Test.EagerTest
         public Task CollectionInitializerAddIsNotACalledMethod() =>
             VerifyAsync(Smell, Source("CollectionInitializer.cs"));
 
-        // Bug: the called methods are compared as constructed symbols, so Get<int> and Get<string> count as two methods.
-        // Assumption: two instantiations of one generic method are one method under test.
-        [TestMethod, TestCategory("KnownBug")]
+        // Two instantiations of one generic method, Get<int> and Get<string>, are one method under test, not two (so no Eager Test).
+        [TestMethod]
         public Task InstantiationsOfOneGenericMethodAreOneMethod() =>
             VerifyAsync(Smell, Source("GenericInstantiations.cs"));
     }

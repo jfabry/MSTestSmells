@@ -88,12 +88,11 @@ namespace TestSmells.Compendium.RedundantAssertion
         /// Two arguments are similar when their syntax is equivalent: the same code, ignoring whitespace and comments, and
         /// including the argument name if there is one (<c>expected: x</c> is not similar to <c>actual: x</c>); a parenthesized
         /// argument is the exception, because its syntax is the inner expression, without the name or the parentheses. The
-        /// comparison uses <c>IsEquivalentTo</c> with <c>topLevel: true</c>, which also ignores the bodies of block-bodied lambdas
-        /// and anonymous methods.
+        /// comparison includes the bodies of lambdas and anonymous methods, so arguments that differ only there are not similar.
         /// </summary>
         private static bool AreSimilarArguments(IArgumentOperation argument1, IArgumentOperation argument2)
         {
-            return argument1.Syntax.IsEquivalentTo(argument2.Syntax, true);
+            return argument1.Syntax.IsEquivalentTo(argument2.Syntax, topLevel: false);
         }
     }
 }

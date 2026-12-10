@@ -36,8 +36,8 @@ namespace TestSmells.Compendium.GeneralFixture
         }
 
         /// <summary>
-        /// Returns the symbol-start action for a class: for a [TestClass] with a [TestInitialize] method it collects the fields,
-        /// the test methods and the init method, and registers the operation analysis (AnalyzeMethodOperations) and the symbol-end
+        /// Returns the symbol-start action for a class: for a [TestClass] with a [TestInitialize] method it collects the fields
+        /// (also those inherited from the base classes), the test methods and the init method, and registers the operation analysis (AnalyzeMethodOperations) and the symbol-end
         /// analysis (AnalyzeSymbolEnd) that reports. Other classes are skipped.
         /// </summary>
         private static Action<SymbolStartAnalysisContext> AnalyzeClassSymbol(INamedTypeSymbol testClassAttr, INamedTypeSymbol initTestMethodAttr, INamedTypeSymbol testMethodAttr)
@@ -65,6 +65,12 @@ namespace TestSmells.Compendium.GeneralFixture
                     }
                 }
                 if (testInitMethod == null) return;
+
+                //the init method can assign the fields inherited from the base classes too
+                for (var baseType = classSymbol.BaseType; baseType != null; baseType = baseType.BaseType)
+                {
+                    fields.AddRange(baseType.GetMembers().OfType<IFieldSymbol>());
+                }
 
                 var initFields = new ConcurrentBag<Tuple<IFieldSymbol, Location>>();
 
@@ -118,8 +124,8 @@ namespace TestSmells.Compendium.GeneralFixture
         }
 
         /// <summary>
-        /// Analyzes method bodies. In the [TestInitialize] method it records the field of every plain assignment (=) to a field,
-        /// any field and not only those of this class, with the location of the assignment; in a test method it records the fields
+        /// Analyzes method bodies. In the [TestInitialize] method it records the field of every plain assignment (=) to a field
+        /// of this class or of one of its base classes (not to a field of an unrelated class), with the location of the assignment; in a test method it records the fields
         /// the test references, keyed by the test name (overloaded tests share a name, so only the first one analyzed is kept).
         /// </summary>
         private static Action<OperationAnalysisContext> AnalyzeMethodOperations(List<IFieldSymbol> fields,
@@ -146,6 +152,8 @@ namespace TestSmells.Compendium.GeneralFixture
                     {
                         var targetField = (IFieldReferenceOperation)assignment.Target;
                         var fieldSymbol = targetField.Field;
+                        //a field of an unrelated class can never be used by the tests as a fixture field
+                        if (!fields.Any(f => TestUtils.SymbolEquals(f.OriginalDefinition, fieldSymbol.OriginalDefinition))) { continue; }
                         initFields.Add(new Tuple<IFieldSymbol, Location>(fieldSymbol, assignment.Syntax.GetLocation()));
                     }
                     return;

@@ -30,11 +30,19 @@ namespace TestSmells.Test.GeneralFixture
         [TestMethod]
         public Task AllFieldsUsed() =>
             VerifyAsync(Smell, Source("AllFieldsUsed.cs"));
-        // Bug: every assignment to a field in the [TestInitialize] method counts, also to a field of another class, which the test
-        // can never "use" as a fixture field, so it is reported as unused.
-        // Expected: only the fields of the test class itself.
-        [TestMethod, TestCategory("KnownBug")]
+
+        // An assignment to a field of another class in the [TestInitialize] method is not a fixture field of the test class: the tests
+        // can never use it, so it is not reported as unused.
+        [TestMethod]
         public Task AssignmentToAFieldOfAnotherClassIsNotAFixtureField() =>
             VerifyAsync(Smell, Source("FieldOfAnotherClass.cs"));
+
+        // Fields inherited from a base class are fixture fields too: each test is reported for the assignment of the inherited
+        // or declared field that it does not use.
+        [TestMethod]
+        public Task AssignmentToAnInheritedFieldIsAFixtureField() =>
+            VerifyAsync(Smell, Source("InheritedField.cs"),
+                Diag(Smell, At(18, 13, 18, 27), "field_num1", "TestMethod1"),
+                Diag(Smell, At(19, 13, 19, 27), "field_num2", "TestMethod2"));
     }
 }

@@ -37,9 +37,8 @@ namespace TestSmells.Compendium.DuplicateAssert
 
         /// <summary>
         /// Runs at the end of the test method: groups assertions with equivalent syntax and reports every group of two or more
-        /// at the group's first assertion. The assertions are sorted by the text of their location, which is not always source
-        /// order (offsets with different numbers of digits, such as 99 and 100, sort wrongly). The message lists the line numbers;
-        /// the additional locations are the test method, then the group.
+        /// at the group's first assertion, in source order. The message lists the line numbers; the additional locations are the
+        /// test method, then the group.
         /// </summary>
         private static Action<SymbolAnalysisContext> AnalyzeAssertions(ConcurrentBag<IInvocationOperation> assertionBag)
         {
@@ -47,7 +46,7 @@ namespace TestSmells.Compendium.DuplicateAssert
             {
                 if (assertionBag.Count == 0) return;
 
-                var assertions = assertionBag.OrderBy(a => a.Syntax.GetLocation().ToString()).ToArray();
+                var assertions = assertionBag.OrderBy(a => a.Syntax.SpanStart).ToArray();
 
                 var similarInvocations = new List<List<IInvocationOperation>>
                 {
@@ -90,12 +89,11 @@ namespace TestSmells.Compendium.DuplicateAssert
 
         /// <summary>
         /// Two assertions are duplicates when their syntax is equivalent: the same code, ignoring whitespace and comments. The
-        /// comparison uses <c>IsEquivalentTo</c> with <c>topLevel: true</c>, which also ignores the bodies of block-bodied lambdas
-        /// and anonymous methods.
+        /// comparison includes the bodies of lambdas and anonymous methods, so assertions that differ only there are not duplicates.
         /// </summary>
         private static bool AreSimilarInvocations(IInvocationOperation invocation1, IInvocationOperation invocation2)
         {
-            return invocation1.Syntax.IsEquivalentTo(invocation2.Syntax, true);
+            return invocation1.Syntax.IsEquivalentTo(invocation2.Syntax, topLevel: false);
         }
 
     }

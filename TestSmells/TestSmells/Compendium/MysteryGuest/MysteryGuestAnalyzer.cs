@@ -230,8 +230,8 @@ namespace TestSmells.Compendium.MysteryGuest
 
         /// <summary>
         /// The entries of the comma separated IgnoredFiles setting (CLI config or .editorconfig), trimmed; an empty list if it is
-        /// not set. Empty entries are kept: a blank value or a trailing comma gives an entry <c>""</c>, which matches every string
-        /// literal.
+        /// not set. Empty entries (a blank value or a trailing comma) are skipped: the empty string is contained in every string
+        /// literal, so it would make every literal an ignored file.
         /// </summary>
         private static List<string> GetIgnoredFilesFromOptions(AnalyzerConfigOptions fileOptions)
         {
@@ -243,7 +243,8 @@ namespace TestSmells.Compendium.MysteryGuest
             {
                 foreach (var filename in ignoredFiles.Split(','))
                 {
-                    ignoredFilesList.Add(filename.Trim());
+                    var trimmed = filename.Trim();
+                    if (trimmed.Length > 0) { ignoredFilesList.Add(trimmed); }
                 }
             }
 
