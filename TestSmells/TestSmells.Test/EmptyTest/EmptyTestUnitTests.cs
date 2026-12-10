@@ -49,10 +49,10 @@ namespace TestSmells.Test.EmptyTest
         public Task EmptyTestWithCommentFixed() =>
             VerifyFixAsync<EmptyTestCodeFix>(Smell, Source("EmptyTestWithComments.cs"), FixSource("EmptyTestWithCommentsFixed.cs"),
                 Diag(Smell, At(9, 21, 9, 32), "TestMethod1"));
-        // Bug: the attribute must be exactly TestMethodAttribute. [DataTestMethod] derives from it but does not match, so these tests
-        // are not analyzed at all (here: the empty body is not reported).
-        // Expected: a [DataTestMethod] is a test method like a [TestMethod].
-        [TestMethod, TestCategory("KnownBug")]
+
+        // A [DataTestMethod] is a test method like a [TestMethod] (the attribute used to have to be exactly TestMethodAttribute, so
+        // these tests were not analyzed at all). EmptyTest is the probe, but every smell uses the same check.
+        [TestMethod]
         public Task DataTestMethodIsATestMethod() =>
             VerifyAsync(Smell, Source("DataTestMethod.cs"),
                 Diag(Smell, At(10, 21, 10, 32), "TestMethod1"));

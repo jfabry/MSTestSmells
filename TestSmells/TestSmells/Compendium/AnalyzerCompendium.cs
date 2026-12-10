@@ -98,7 +98,6 @@ namespace TestSmells.Compendium
             var redundantAssertionAssertions = RedundantAssertionAnalyzer.RelevantAssertions(compilationContext.Compilation);
             var obviousFailAssertions = ObviousFailAnalyzer.RelevantAssertions(compilationContext.Compilation);
             var fileSymbols = new MysteryGuestAnalyzer.FileSymbols(compilationContext.Compilation);
-            var systemNamespace = EagerTestAnalyzer.GetSystemNamespace(compilationContext.Compilation);
 
 
             // We register a Symbol Start Action to filter all test classes and their test methods
@@ -132,7 +131,7 @@ namespace TestSmells.Compendium
                 UnknownTestAnalyzer.RegisterTwoPartAnalysis(symbolStartContext, allAssertionMethods);
 
                 //Eager Test
-                symbolStartContext.RegisterOperationBlockAction(EagerTestAnalyzer.AnalyzeMethodBody(allAssertionMethods, systemNamespace));
+                symbolStartContext.RegisterOperationBlockAction(EagerTestAnalyzer.AnalyzeMethodBody(allAssertionMethods));
 
                 //MysteryGuest
                 MysteryGuestAnalyzer.RegisterTwoPartAnalysis(symbolStartContext, fileSymbols);

@@ -157,8 +157,8 @@ added back explicitly.
 dotnet build TestSmells/TestSmells.Test/TestSmells.Test.csproj     # analyzers + code fixes + tests (verified: 0 errors)
 dotnet build TestSmells.Console/TestSmells.Console.csproj          # CLI (verified: 0 errors)
 dotnet build TestSmells/TestSmells.TestCorpus/TestSmells.TestCorpus.csproj   # checks that every corpus file compiles (verified: 0 warnings, 0 errors); its tests are not meant to pass (130 of 288 fail on purpose; the ones touching a hard-coded path are ignored, see Test architecture)
-dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj --filter "TestCategory!=KnownBug"   # the 276 passing tests, ~30 s (see Test architecture for the known-bug tests)
-dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj     # all 288: the 12 known-bug tests fail on purpose until their bugs are fixed
+dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj     # all 288 tests pass, ~30 s
+dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj --filter "TestCategory!=KnownBug"   # leaves out the tests that document an unfixed bug (there are none at the moment, see Test architecture)
 dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj --filter "FullyQualifiedName~EagerTest"
 dotnet run --project TestSmells.Console -- -s <path\to\solution.sln> -o out.csv -m methods.csv
 ```
@@ -213,17 +213,13 @@ nuget.org source still applies).
   A failing expectation throws `InvalidOperationException`, which MSTest reports as a failed test.
 - `TestSmells.Test/.editorconfig` silences `UnknownTest` for the test project itself. It is picked up automatically (no csproj entry needed); this only
   shows up in the console tool's output (`UnknownTest` hits on this solution are counted as "hidden"), not in the unit tests.
-- **12 tests fail on purpose** (`[TestCategory("KnownBug")]`): one per behaviour bug found while reviewing the analyzers that is not fixed yet (a crash in ObviousFail on
-  parenthesized arguments, EagerTest not ignoring `System` types from other assemblies, `[DataTestMethod]` not recognized, numbers in MagicNumber that are negative, cast twice
-  or parenthesized, ...). Each sits in the test class of the smell it concerns, among that class's other tests, and reads a corpus file like they do (`ObviousFail/ParenthesizedFalse.cs`,
-  `EagerTest/CollectionInitializer.cs`, `MagicNumber/LiteralShapes/Negative.cs`, ...; `MagicNumberLiteralShapesUnitTests` is the class for the shapes of a number: negative, cast,
-  parenthesized). `[DataTestMethod]` not being recognized is tested through EmptyTest, the simplest probe (`EmptyTestUnitTests`, `EmptyTest/DataTestMethod.cs`). A test states how
-  the analyzer should behave and passes once its bug is fixed; the comments above it say what is wrong and which expectations are assumptions. Run the suite without them with
-  `--filter "TestCategory!=KnownBug"`. When a bug is fixed, remove the test's `KnownBug` category and rewrite its comment to say what the test checks. The tests of the bugs that
-  are already fixed stay as regular tests, for example `DuplicateAssert/AssertionsAcrossAThousandCharacters.cs`, which is laid out on purpose: a filler comment puts the first
-  assertion at offset 951 and the second at 1008, so one position has three digits and the other four. Keep the first below 1000 and the second above it, also with CRLF line
-  endings (they add a few characters).
-
+- **No known-bug tests at the moment.** A behaviour bug found while reviewing an analyzer is first pinned down by a failing test marked `[TestCategory("KnownBug")]`, in the
+  test class of the smell it concerns, reading a corpus file like the other tests; its comment says what is wrong and which expectations are assumptions. Run the suite without
+  such tests with `--filter "TestCategory!=KnownBug"`. When the bug is fixed, remove the category and rewrite the comment to say what the test checks. All the earlier ones
+  were fixed this way and stay as regular tests. `MagicNumberLiteralShapesUnitTests` is the class for the shapes of a number (negative, cast, parenthesized);
+  `[DataTestMethod]` being recognized is tested through EmptyTest, the simplest probe (`EmptyTestUnitTests`, `EmptyTest/DataTestMethod.cs`);
+  `DuplicateAssert/AssertionsAcrossAThousandCharacters.cs` is laid out on purpose: a filler comment puts the first assertion at offset 951 and the second at 1008, so one
+  position has three digits and the other four. Keep the first below 1000 and the second above it, also with CRLF line endings (they add a few characters).
 ## Adding a new smell (checklist)
 
 1. Copy `TestSmells/TestSmells/_Replace` → `Compendium/<Smell>/`; rename the class, set `DiagnosticId`, fill `Resources.resx` (+ `.Designer.cs`
@@ -240,7 +236,7 @@ nuget.org source still applies).
   `SymbolEqualityComparer`; assertions are recognized by *symbol* against `Assert`, `StringAssert`, `CollectionAssert`
   (`TestUtils.AssertionMethodNames`), not by name text (except `UnknownTest`, which also treats any method whose name contains "assert" as an assertion).
 - Analyzers must run concurrently and must not throw (`AD0001` in the CLI means an analyzer crashed). Use `ConcurrentBag`/`ConcurrentDictionary` for state shared across actions.
-- `EagerTest` deliberately ignores methods in the `System` namespace (recent commit "Eager Test ignores System Methods").
+- `EagerTest` deliberately ignores methods in the `System` namespace and below, whichever assembly defines them (recent commit "Eager Test ignores System Methods").
 - Generated code is not analyzed (`GeneratedCodeAnalysisFlags.None`).
 - The analyzer and code-fix projects set `<LangVersion>latest</LangVersion>` (the `netstandard2.0` default would be C# 7.3), so modern C# syntax is fine there;
   APIs that need a newer runtime than `netstandard2.0` are not.

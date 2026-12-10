@@ -54,17 +54,16 @@ namespace TestSmells.Test.EagerTest
                     .WithAdditionalLocation(At(20, 13, 20, 31))  // 1st assert
                     .WithAdditionalLocation(At(21, 13, 21, 31))); // 2nd assert
 
-        // Bug: only the System namespace of the assembly that defines System.Exception is ignored. List<T>.Contains lives in
-        // System.Collections and Enumerable.Any in System.Linq, so they count as two methods under test.
-        // Expected: calls into the BCL are ignored whatever assembly it puts them in (CLAUDE.md: "Eager Test ignores System methods").
-        [TestMethod, TestCategory("KnownBug")]
+
+        // Calls into System are ignored whichever assembly defines them: List<T>.Contains (System.Collections) and Enumerable.Any
+        // (System.Linq) are not methods under test (the check used to cover only the assembly that defines System.Exception).
+        [TestMethod]
         public Task CallsIntoOtherSystemAssembliesAreIgnored() =>
             VerifyAsync(Smell, Source("SystemMethodsOtherAssemblies.cs"));
 
-        // Bug: the implicit Add call of a collection initializer is counted as a method called by the test, next to Count.
-        // Expected: only the explicit call, Count, is a method under test. The collection type is the corpus's own so that this does not
-        // depend on how System types are treated (see above).
-        [TestMethod, TestCategory("KnownBug")]
+        // The implicit Add call of a collection initializer is not a method called by the test: only the explicit call, Count, is a
+        // method under test. The collection type is the corpus's own so that this does not depend on how System types are treated.
+        [TestMethod]
         public Task CollectionInitializerAddIsNotACalledMethod() =>
             VerifyAsync(Smell, Source("CollectionInitializer.cs"));
 

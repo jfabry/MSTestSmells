@@ -191,8 +191,9 @@ namespace TestSmells.Compendium.MysteryGuest
 
         /// <summary>
         /// Sorts invocations into the read and write bags by target method. The method lists also hold the methods of the base
-        /// types (Stream, ...), so a call on an instance only counts if the type of the instance is exactly File or FileStream;
-        /// static calls are matched by method alone.
+        /// types (Stream, ...), so a call on an instance only counts if the type of the instance is FileStream or a subclass of it
+        /// (a call through a Stream variable does not count); static calls are matched by method alone. A method that a subclass
+        /// overrides is matched through the method it overrides.
         /// </summary>
         private static Action<OperationAnalysisContext> AnalyzeInvocationOperations(ConcurrentBag<IInvocationOperation> writeBag, ConcurrentBag<IInvocationOperation> readBag, FileSymbols fileSymbols)
         {
@@ -211,21 +212,36 @@ namespace TestSmells.Compendium.MysteryGuest
                 var methodIsStatic = invocation.Instance is null;
                 if (!methodIsStatic)
                 {
-                    var methodInstanceIsFile = TestUtils.SymbolEquals(invocation.Instance.Type, fileClass);
-                    var methodInstanceIsFileStream = TestUtils.SymbolEquals(invocation.Instance.Type, fileStreamClass);
+                    var methodInstanceIsFile = DerivesFromOrIs(invocation.Instance.Type, fileClass);
+                    var methodInstanceIsFileStream = DerivesFromOrIs(invocation.Instance.Type, fileStreamClass);
                     if (!(methodInstanceIsFile || methodInstanceIsFileStream)) { return; }
                 }
 
+                //the called method, then the methods it overrides
+                var targets = new List<IMethodSymbol>();
+                for (var target = invocation.TargetMethod.OriginalDefinition; target != null; target = target.OverriddenMethod?.OriginalDefinition)
+                {
+                    targets.Add(target);
+                }
 
-                if (TestUtils.MethodIsInList(invocation.TargetMethod.OriginalDefinition, readMethods))
+                if (targets.Any(t => TestUtils.MethodIsInList(t, readMethods)))
                 {
                     readBag.Add(invocation);
                 }
-                if (TestUtils.MethodIsInList(invocation.TargetMethod.OriginalDefinition, writeMethods))
+                if (targets.Any(t => TestUtils.MethodIsInList(t, writeMethods)))
                 {
                     writeBag.Add(invocation);
                 }
             };
+        }
+
+        private static bool DerivesFromOrIs(ITypeSymbol type, INamedTypeSymbol baseType)
+        {
+            for (; type != null; type = type.BaseType)
+            {
+                if (TestUtils.SymbolEquals(type, baseType)) { return true; }
+            }
+            return false;
         }
 
         /// <summary>

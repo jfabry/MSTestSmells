@@ -59,26 +59,31 @@ namespace TestSmells.Compendium.EagerTest
         }
 
         /// <summary>
-        /// The System namespace of the assembly that defines System.Exception (not a merged namespace across assemblies), so only
-        /// calls into the System types of that assembly can be ignored.
+        /// True if the method is declared in the System namespace or one below it (System.IO, System.Linq, ...), whichever
+        /// assembly defines it: the namespace is identified by name, because System is spread over many assemblies.
         /// </summary>
-        internal static INamespaceSymbol GetSystemNamespace(Compilation compilation)
+        private static bool IsSystemMethod(ISymbol method)
         {
-            var system = compilation.GetTypeByMetadataName("System.Exception").ContainingNamespace;
-            return system;
+            var ns = method.ContainingNamespace;
+            while (ns != null && !ns.IsGlobalNamespace)
+            {
+                if (ns.ContainingNamespace != null && ns.ContainingNamespace.IsGlobalNamespace) { return ns.Name == "System"; }
+                ns = ns.ContainingNamespace;
+            }
+            return false;
         }
 
         /// <summary>
         /// Returns the action that looks for a test that exercises more than one method (Eager Test); it ignores tests with at
         /// most one assertion. For each assertion it takes the value argument (actual, value, condition or collection) and
         /// collects the methods invoked in it, directly or through the local variable it refers to (via that local's assignments).
-        /// Methods are dropped when they are declared in System or a namespace below it (System.IO, System.Text, ...) of the
-        /// assembly that defines System.Exception (System.Runtime in current reference packs); System types from other assemblies,
-        /// such as Enumerable, Console, Regex or List&lt;T&gt;, are kept. If more than one distinct method remains, it reports at the
-        /// test method, with the test method and then the assertions as additional locations. Methods are compared by their original
-        /// definition, so two instantiations of one generic method count as one.
+        /// Methods are dropped when they are declared in System or a namespace below it (System.IO, System.Linq, ...), whichever
+        /// assembly defines them (so Enumerable, Console, Regex and List&lt;T&gt; are dropped too). The implicit Add calls of a
+        /// collection initializer are not counted. If more than one distinct method remains, it reports at the test method, with
+        /// the test method and then the assertions as additional locations. Methods are compared by their original definition, so
+        /// two instantiations of one generic method count as one.
         /// </summary>
-        internal static Action<OperationBlockAnalysisContext> AnalyzeMethodBody(IMethodSymbol[] relevantAssertions, INamespaceSymbol systemNamespace)
+        internal static Action<OperationBlockAnalysisContext> AnalyzeMethodBody(IMethodSymbol[] relevantAssertions)
         {
             return (context) =>
             {
@@ -118,21 +123,7 @@ namespace TestSmells.Compendium.EagerTest
                                        
                 }
 
-                var calledMethodsCopy = calledMethods.ToArray();
-                foreach (var method in calledMethodsCopy)
-                {
-                    var methodNamespace = method.ContainingNamespace;
-                    
-                    while (methodNamespace != null)
-                    {
-                        if (TestUtils.SymbolEquals(methodNamespace, systemNamespace))
-                        {
-                            calledMethods.Remove(method);
-                            break;
-                        }
-                        methodNamespace = methodNamespace.ContainingNamespace;
-                    }
-                }
+                calledMethods.RemoveWhere(IsSystemMethod);
 
                 if (calledMethods.Count > 1)
                 {
@@ -155,13 +146,15 @@ namespace TestSmells.Compendium.EagerTest
 
 
         /// <summary>
-        /// If the operation is an invocation, records it and its target method.
+        /// If the operation is an invocation, records it and its target method. The Add call that a collection initializer makes
+        /// for each element is not a call written by the test, so it is skipped (the calls in the elements are still visited).
         /// </summary>
         private static void CheckAndAddInvocation(IOperation op, ref HashSet<ISymbol> calledMethods, ref List<IInvocationOperation> invocations)
         {
             if (op.Kind == OperationKind.Invocation)
             {
                 var invocation = (IInvocationOperation)op;
+                if (invocation.Parent is IObjectOrCollectionInitializerOperation) { return; }
                 calledMethods.Add(invocation.TargetMethod.OriginalDefinition);
                 invocations.Add(invocation);
             }

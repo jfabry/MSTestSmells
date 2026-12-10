@@ -44,5 +44,14 @@ namespace TestSmells.Test.GeneralFixture
             VerifyAsync(Smell, Source("InheritedField.cs"),
                 Diag(Smell, At(18, 13, 18, 27), "field_num1", "TestMethod1"),
                 Diag(Smell, At(19, 13, 19, 27), "field_num2", "TestMethod2"));
+
+        // Overloaded tests are analyzed separately. Each of the two "Same" tests leaves a different field unused, and both are reported
+        // (the tests used to be recorded under their name, so only the first overload analyzed counted). The second one is a
+        // [DataTestMethod], which is a test method too.
+        [TestMethod]
+        public Task OverloadedTestsAreAnalyzedSeparately() =>
+            VerifyAsync(Smell, Source("OverloadedTests.cs"),
+                Diag(Smell, At(14, 13, 14, 27), "field_num1", "Same"),
+                Diag(Smell, At(15, 13, 15, 27), "field_num2", "Same"));
     }
 }

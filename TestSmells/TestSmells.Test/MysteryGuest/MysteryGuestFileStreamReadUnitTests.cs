@@ -35,9 +35,10 @@ namespace TestSmells.Test.MysteryGuest
         public Task ReadByte() =>
             VerifyAsync(Smell, Source("ReadByte.cs"),
                 Diag(Smell, At(15, 24, 15, 39), "TestMethod"));
-        // Bug: an instance call only counts when the instance's type is exactly FileStream, so reading through a subclass is missed.
-        // Assumption: a subclass of FileStream reads from a file just as much as FileStream does.
-        [TestMethod, TestCategory("KnownBug")]
+
+        // A subclass of FileStream reads from a file just as much as FileStream does, so a read through one is reported (an instance
+        // call used to count only when the instance's type was exactly FileStream).
+        [TestMethod]
         public Task ReadThroughSubclass() =>
             VerifyAsync(Smell, Source("ReadThroughSubclass.cs"),
                 Diag(Smell, At(20, 24, 20, 44), "TestMethod"));

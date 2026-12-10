@@ -74,7 +74,7 @@ namespace TestSmells.Compendium.GeneralFixture
 
                 var initFields = new ConcurrentBag<Tuple<IFieldSymbol, Location>>();
 
-                var usedFieldsPerTest = new ConcurrentDictionary<String, List<IFieldSymbol>>();
+                var usedFieldsPerTest = new ConcurrentDictionary<IMethodSymbol, List<IFieldSymbol>>(SymbolEqualityComparer.Default);
 
 
                 var analyzeOperations = AnalyzeMethodOperations(fields, testInitMethod, testMethods, initFields, usedFieldsPerTest);
@@ -93,14 +93,14 @@ namespace TestSmells.Compendium.GeneralFixture
         /// </summary>
         private static Action<SymbolAnalysisContext> AnalyzeSymbolEnd(IMethodSymbol testInitMethod,
             ConcurrentBag<Tuple<IFieldSymbol, Location>> initFields,
-            ConcurrentDictionary<string, List<IFieldSymbol>> usedFieldsPerTest)
+            ConcurrentDictionary<IMethodSymbol, List<IFieldSymbol>> usedFieldsPerTest)
         {
             return (SymbolAnalysisContext context) =>
             {
                 foreach (var pair in usedFieldsPerTest)
                 {
                     var unusedFields = new List<Tuple<IFieldSymbol, Location>>(initFields);
-                    var testMethodName = pair.Key;
+                    var testMethodName = pair.Key.Name;
                     var usedFields = pair.Value;
                     foreach (var usedField in usedFields)
                     {
@@ -126,13 +126,13 @@ namespace TestSmells.Compendium.GeneralFixture
         /// <summary>
         /// Analyzes method bodies. In the [TestInitialize] method it records the field of every plain assignment (=) to a field
         /// of this class or of one of its base classes (not to a field of an unrelated class), with the location of the assignment; in a test method it records the fields
-        /// the test references, keyed by the test name (overloaded tests share a name, so only the first one analyzed is kept).
+        /// the test references, keyed by the test method (overloads of a test are separate entries, and are reported separately).
         /// </summary>
         private static Action<OperationAnalysisContext> AnalyzeMethodOperations(List<IFieldSymbol> fields,
             IMethodSymbol testInitMethod,
             List<IMethodSymbol> testMethods,
             ConcurrentBag<Tuple<IFieldSymbol, Location>> initFields,
-            ConcurrentDictionary<String, List<IFieldSymbol>> usedFieldsPerTest
+            ConcurrentDictionary<IMethodSymbol, List<IFieldSymbol>> usedFieldsPerTest
             )
         {
             return (OperationAnalysisContext context) =>
@@ -162,7 +162,6 @@ namespace TestSmells.Compendium.GeneralFixture
                 //find all fields used in a test method
                 else if (testMethods.Any(ms => TestUtils.SymbolEquals(methodSymbol, ms)))
                 {
-                    var name = methodSymbol.Name;
                     var used_fields = new List<IFieldSymbol>();
                     //find all fields that are assigned in the init method
                     var fieldReferences = method.Descendants()
@@ -173,7 +172,7 @@ namespace TestSmells.Compendium.GeneralFixture
                         var fieldSymbol = fieldRef.Field;
                         used_fields.Add(fieldSymbol);
                     }
-                    usedFieldsPerTest.TryAdd(name, used_fields);
+                    usedFieldsPerTest.TryAdd((IMethodSymbol)methodSymbol, used_fields);
                     return;
                 }
 

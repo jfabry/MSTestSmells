@@ -50,11 +50,10 @@ namespace TestSmells.Test.RedundantAssertion
         public Task ArgumentsWithDifferentBlockLambdasAreNotRedundant() =>
             VerifyAsync(Smell, Source("BlockLambdas.cs"));
 
-        // Bug: the argument names take part in the comparison (the syntax is an ArgumentSyntax, "expected: x" is not "actual: x"), so
-        // named arguments hide the redundancy. A parenthesized argument loses its name, so there the same call is reported, and the
-        // result depends on how the call is written.
-        // Expected: names do not matter.
-        [TestMethod, TestCategory("KnownBug")]
+
+        // The values are compared, not the argument names: "expected: x, actual: x" is as redundant as "x, x" (the names used to take
+        // part in the comparison, so named arguments hid the redundancy).
+        [TestMethod]
         public Task NamedArgumentsAreComparedByTheirValues() =>
             VerifyAsync(Smell, Source("NamedArguments.cs"),
                 Diag(Smell, At(12, 13, 12, 52), "TestMethod1", "AreEqual"));

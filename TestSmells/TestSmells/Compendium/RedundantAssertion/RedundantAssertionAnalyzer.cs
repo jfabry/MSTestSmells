@@ -85,14 +85,20 @@ namespace TestSmells.Compendium.RedundantAssertion
         }
 
         /// <summary>
-        /// Two arguments are similar when their syntax is equivalent: the same code, ignoring whitespace and comments, and
-        /// including the argument name if there is one (<c>expected: x</c> is not similar to <c>actual: x</c>); a parenthesized
-        /// argument is the exception, because its syntax is the inner expression, without the name or the parentheses. The
-        /// comparison includes the bodies of lambdas and anonymous methods, so arguments that differ only there are not similar.
+        /// Two arguments are similar when the expressions they pass are equivalent: the same code, ignoring whitespace and comments.
+        /// Argument names and parentheses around the expression do not matter, so <c>expected: x</c> is similar to <c>actual: x</c>
+        /// and to <c>(x)</c>. The comparison includes the bodies of lambdas and anonymous methods, so arguments that differ only there
+        /// are not similar.
         /// </summary>
         private static bool AreSimilarArguments(IArgumentOperation argument1, IArgumentOperation argument2)
         {
-            return argument1.Syntax.IsEquivalentTo(argument2.Syntax, topLevel: false);
+            return WithoutParentheses(argument1.Value).Syntax.IsEquivalentTo(WithoutParentheses(argument2.Value).Syntax, topLevel: false);
+        }
+
+        private static IOperation WithoutParentheses(IOperation operation)
+        {
+            while (operation is IParenthesizedOperation parenthesized) { operation = parenthesized.Operand; }
+            return operation;
         }
     }
 }

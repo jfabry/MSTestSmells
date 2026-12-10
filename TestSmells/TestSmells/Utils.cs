@@ -55,18 +55,27 @@ namespace TestSmells
         }
 
         /// <summary>
-        /// True if the symbol has an attribute applied directly to it whose class is exactly the given one; a subclass of the
-        /// attribute does not match.
+        /// True if the symbol has an attribute applied directly to it whose class is the given one or derives from it, so that
+        /// <c>[DataTestMethod]</c> counts as a <c>[TestMethod]</c>. Attributes inherited from a base class or overridden member are
+        /// not considered.
         /// </summary>
         public static bool AttributeIsInSymbol(INamedTypeSymbol attribute, ISymbol symbol)
         {
-            return symbol.GetAttributes().Any(attr => TestUtils.SymbolEquals(attr.AttributeClass, attribute));
+            return symbol.GetAttributes().Any(attr => DerivesFromOrIs(attr.AttributeClass, attribute));
+        }
+
+        private static bool DerivesFromOrIs(INamedTypeSymbol type, INamedTypeSymbol baseType)
+        {
+            for (; type != null; type = type.BaseType)
+            {
+                if (TestUtils.SymbolEquals(type, baseType)) { return true; }
+            }
+            return false;
         }
 
         /// <summary>
         /// True if the method being analyzed has the [TestMethod] attribute and is declared in a class with the [TestClass]
-        /// attribute (symbol action version). The attributes must be exactly those classes, not subclasses such as
-        /// [DataTestMethod].
+        /// attribute (symbol action version). Subclasses of those attributes, such as [DataTestMethod], count.
         /// </summary>
         public static bool TestMethodInTestClass(SymbolAnalysisContext context, INamedTypeSymbol testClassAttr, INamedTypeSymbol testMethodAttr)
         {
@@ -78,7 +87,8 @@ namespace TestSmells
 
         }
         /// <summary>
-        /// Same check as the symbol action version (exact [TestMethod] and [TestClass] attributes), for the symbol-start context.
+        /// Same check as the symbol action version ([TestMethod] and [TestClass] attributes or subclasses of them), for the
+        /// symbol-start context.
         /// </summary>
         public static bool TestMethodInTestClass(SymbolStartAnalysisContext context, INamedTypeSymbol testClassAttr, INamedTypeSymbol testMethodAttr)
         {
