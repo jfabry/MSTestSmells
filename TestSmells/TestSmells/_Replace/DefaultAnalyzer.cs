@@ -42,13 +42,14 @@ namespace TestSmells._Replace
             if (testClassAttr is null) { return; }
             var testMethodAttr = context.Compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttribute");
             if (testMethodAttr is null) { return; }
+            var testMethods = new TestMethodFinder(context.Compilation, testClassAttr, testMethodAttr);
 
 
 
             // We register a Symbol Start Action to filter all test classes and their test methods
             context.RegisterSymbolStartAction((ctx) =>
             {
-                if (!TestUtils.TestMethodInTestClass(ctx, testClassAttr, testMethodAttr)) { return; }
+                if (!testMethods.IsTestMethod((IMethodSymbol)ctx.Symbol)) { return; }
                 ctx.RegisterOperationBlockAction(AnalyzeMethodBlockIOperation);
 
             }

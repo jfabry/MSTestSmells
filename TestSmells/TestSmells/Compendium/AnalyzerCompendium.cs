@@ -69,8 +69,9 @@ namespace TestSmells.Compendium
         /// Runs once per compilation: looks up the MSTest and System symbols the smells need and registers the smells.
         /// GeneralFixture, which works per test class, is registered as soon as the TestClass and TestMethod attributes are found;
         /// the other smells only if the Ignore attribute and Thread.Sleep are found too. Most of them hang off one symbol-start
-        /// action that keeps only the [TestMethod]s of [TestClass]es; IgnoredTest is a plain symbol action. Nothing is registered
-        /// when the project does not reference MSTest.
+        /// action that keeps only the test methods (<see cref="TestMethodFinder"/>: the [TestMethod]s of [TestClass]es, also when they
+        /// are declared in a base class); IgnoredTest is a plain symbol action. Nothing is registered when the project does not
+        /// reference MSTest.
         /// </summary>
         private static void CompilationAction(CompilationStartAnalysisContext compilationContext)
         {
@@ -80,6 +81,9 @@ namespace TestSmells.Compendium
             if (testClassAttr is null) { return; }
             var testMethodAttr = compilationContext.Compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttribute");
             if (testMethodAttr is null) { return; }
+
+            // Decides which methods are test methods, for the per-method smells and for IgnoredTest
+            var testMethods = new TestMethodFinder(compilationContext.Compilation, testClassAttr, testMethodAttr);
 
             // General Fixture works per test class, not per test method, so it has its own registration.
             // It comes before the checks below so that it does not depend on them.
@@ -103,7 +107,7 @@ namespace TestSmells.Compendium
             // We register a Symbol Start Action to filter all test classes and their test methods
             compilationContext.RegisterSymbolStartAction((symbolStartContext) =>
             {
-                if (!TestUtils.TestMethodInTestClass(symbolStartContext, testClassAttr, testMethodAttr)) { return; }
+                if (!testMethods.IsTestMethod((IMethodSymbol)symbolStartContext.Symbol)) { return; }
 
                 // Empty Test
                 symbolStartContext.RegisterOperationAction(EmptyTestAnalyzer.AnalyzeMethodBodyOperation, OperationKind.MethodBody);
@@ -140,7 +144,7 @@ namespace TestSmells.Compendium
             , SymbolKind.Method);
 
             //Ignored Test
-            compilationContext.RegisterSymbolAction(IgnoredTestAnalyzer.CheckMethodSymbol(ignoreAttr, testClassAttr, testMethodAttr), SymbolKind.Method);
+            compilationContext.RegisterSymbolAction(IgnoredTestAnalyzer.CheckMethodSymbol(ignoreAttr, testMethods), SymbolKind.Method);
         }
 
     }

@@ -34,5 +34,12 @@ namespace TestSmells.Test.IgnoredTest
         [TestMethod]
         public Task NotIgnoredTest() =>
             VerifyAsync(Smell, Source("NotIgnoredTest.cs"));
+
+        // The [Ignore] is on a test method of an abstract base class without [TestClass]. MSTest runs (here: skips) it in the derived
+        // [TestClass], so it is reported like any other (see EmptyTestUnitTests for the rules about base classes).
+        [TestMethod]
+        public Task IgnoredTestInAbstractBaseClass() =>
+            VerifyAsync(Smell, Source("AbstractBase.cs"),
+                Diag(Smell, At(8, 10, 8, 16), "TestMethod1"));
     }
 }

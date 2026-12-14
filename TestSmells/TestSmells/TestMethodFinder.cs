@@ -1,0 +1,81 @@
+﻿using Microsoft.CodeAnalysis;
+using System;
+using System.Collections.Generic;
+
+namespace TestSmells
+{
+    /// <summary>
+    /// Decides which methods of a compilation are the test methods the smells look at: a method with the [TestMethod] attribute
+    /// (applied to the method itself, subclasses such as [DataTestMethod] count) that is declared in a test class. An override
+    /// does not inherit the attribute from the method it overrides, because MSTest does not run it either.
+    /// A test class is
+    /// <list type="bullet">
+    /// <item>a class with the [TestClass] attribute;</item>
+    /// <item>a class that a [TestClass] of the same compilation derives from, directly or indirectly: MSTest runs the test methods
+    /// of such a base class in each derived [TestClass], whether or not the base class has the attribute itself;</item>
+    /// <item>an abstract class, which can only be used through a subclass. This covers a base class that lives in another project
+    /// than the [TestClass]es that derive from it.</item>
+    /// </list>
+    /// A concrete class with [TestMethod]s that no [TestClass] derives from is not a test class: MSTest never runs it.
+    /// One instance is made per compilation and is safe to use from concurrent analysis actions.
+    /// </summary>
+    public sealed class TestMethodFinder
+    {
+        private readonly INamedTypeSymbol testClassAttr;
+        private readonly INamedTypeSymbol testMethodAttr;
+        // Original definitions of all base types of the [TestClass]es in the compilation; only built when a [TestMethod] turns up
+        // in a class that is neither a [TestClass] nor abstract, so most projects never pay for the walk over their types.
+        private readonly Lazy<HashSet<INamedTypeSymbol>> baseTypesOfTestClasses;
+
+        public TestMethodFinder(Compilation compilation, INamedTypeSymbol testClassAttr, INamedTypeSymbol testMethodAttr)
+        {
+            this.testClassAttr = testClassAttr;
+            this.testMethodAttr = testMethodAttr;
+            baseTypesOfTestClasses = new Lazy<HashSet<INamedTypeSymbol>>(() =>
+            {
+                var baseTypes = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
+                CollectBaseTypesOfTestClasses(compilation.Assembly.GlobalNamespace, baseTypes);
+                return baseTypes;
+            });
+        }
+
+        /// <summary>
+        /// True if the method has the [TestMethod] attribute (or a subclass of it) and is declared in a test class, see the
+        /// description of the class.
+        /// </summary>
+        public bool IsTestMethod(IMethodSymbol method)
+        {
+            if (!TestUtils.AttributeIsInSymbol(testMethodAttr, method)) { return false; }
+
+            var type = method.ContainingType;
+            if (type is null) { return false; }
+
+            return TestUtils.AttributeIsInSymbol(testClassAttr, type)
+                || (type.TypeKind == TypeKind.Class && type.IsAbstract && !type.IsStatic)
+                || baseTypesOfTestClasses.Value.Contains(type.OriginalDefinition);
+        }
+
+        private void CollectBaseTypesOfTestClasses(INamespaceOrTypeSymbol container, HashSet<INamedTypeSymbol> baseTypes)
+        {
+            foreach (var type in container.GetTypeMembers())
+            {
+                if (TestUtils.AttributeIsInSymbol(testClassAttr, type))
+                {
+                    for (var baseType = type.BaseType; baseType != null; baseType = baseType.BaseType)
+                    {
+                        baseTypes.Add(baseType.OriginalDefinition);
+                    }
+                }
+                CollectBaseTypesOfTestClasses(type, baseTypes);
+            }
+
+            if (container is INamespaceSymbol ns)
+            {
+                foreach (var child in ns.GetNamespaceMembers())
+                {
+                    CollectBaseTypesOfTestClasses(child, baseTypes);
+                }
+            }
+        }
+    }
+}

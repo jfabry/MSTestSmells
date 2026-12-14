@@ -74,33 +74,6 @@ namespace TestSmells
         }
 
         /// <summary>
-        /// True if the method being analyzed has the [TestMethod] attribute and is declared in a class with the [TestClass]
-        /// attribute (symbol action version). Subclasses of those attributes, such as [DataTestMethod], count.
-        /// </summary>
-        public static bool TestMethodInTestClass(SymbolAnalysisContext context, INamedTypeSymbol testClassAttr, INamedTypeSymbol testMethodAttr)
-        {
-            var methodSymbol = (IMethodSymbol)context.Symbol;
-            var containerClass = methodSymbol.ContainingSymbol;
-            if (containerClass is null) { return false; }
-
-            return AttributeIsInSymbol(testClassAttr, containerClass) && AttributeIsInSymbol(testMethodAttr, methodSymbol);
-
-        }
-        /// <summary>
-        /// Same check as the symbol action version ([TestMethod] and [TestClass] attributes or subclasses of them), for the
-        /// symbol-start context.
-        /// </summary>
-        public static bool TestMethodInTestClass(SymbolStartAnalysisContext context, INamedTypeSymbol testClassAttr, INamedTypeSymbol testMethodAttr)
-        {
-            var methodSymbol = (IMethodSymbol)context.Symbol;
-            var containerClass = methodSymbol.ContainingSymbol;
-            if (containerClass is null) { return false; }
-
-            return AttributeIsInSymbol(testClassAttr, containerClass) && AttributeIsInSymbol(testMethodAttr, methodSymbol);
-
-        }
-
-        /// <summary>
         /// All overloads of the methods in nameList (default: AssertionMethodNames) on Assert, StringAssert and CollectionAssert;
         /// a type that is missing from the compilation is skipped.
         /// </summary>
