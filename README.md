@@ -65,7 +65,7 @@ There are multiple parameters that can be given to the tool in order to further 
   - **--method_output, -m:** Path for method summary. The tool will create a CSV file with the given filename, and save a list of each method affected by at least one smell, detailing the amount of each smell encountered in it.
   - **--method_list_output, -l:** Path for method list. The tool will create a CSV file with the given filename, and save a list of each test method in the solution.
   - **--config, -c:** Path for a JSON configuration file. This configuration lets a developer define the smells' severities and define global configuration values.
-  - **--ignore_default_config, -i:** Flag for ignoring the configuration values defined in the project in favour of the ones set in the JSON configuration file. 
+  - **--ignore_default_config, -i:** Flag for ignoring the configuration values defined in the project in favour of the ones set in the JSON configuration file. Without a JSON configuration file, the analyzers use their default values. 
 
 
 The JSON configuration file expected syntax is as follows (all fields are optional):

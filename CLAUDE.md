@@ -100,13 +100,13 @@ transitive 9.0.6 from the Roslyn testing packages. `dotnet list TestSmells.sln p
 ### Console tool (`TestSmells.Console`)
 
 `Program.cs` flow: parse args → `MSBuildLocator.RegisterDefaults()` → open solution → compile every project →
-run `new AnalyzerCompendium()` via `compilation.WithAnalyzers(...)` →
+run `new AnalyzerCompendium()` via `compilation.WithAnalyzers(analyzers, project.AnalyzerOptions)` (each compilation keeps its project's analyzer options, which carry the `.editorconfig` settings `UnknownTest.CustomAssertions` and `MysteryGuest.IgnoredFiles`; severities live on the compilation) →
 filter by severity config (`AD0001` analyzer-exception diagnostics are printed in red and excluded) → print per-project
 summary → CSV outputs. Projects that don't reference MSTest are reported as "Project has no tests".
 CSV rows are tab-separated (`DiagnosticCSVFormatter`, `Printer`). Options (`ConsoleProgramOptions.cs`):
 `-s/--solution` (required), `-o/--output`, `-m/--method_output`, `-l/--method_list_output`, `-c/--config`,
-`-i/--ignore_default_config`. Config JSON: free-form keys feed `SettingSingleton`; a `"severity"` object maps
-smell ID → `error|warning|suggestion|silent`.
+`-i/--ignore_default_config` (ignore the project's `.editorconfig` settings: only the JSON config counts, defaults for the rest, also without `-c`).
+Config JSON: free-form keys feed `SettingSingleton`; a `"severity"` object maps smell ID → `error|warning|suggestion|silent`.
 
 The console project uses Roslyn **5.12** (`Microsoft.CodeAnalysis`, `Workspaces.MSBuild` — keep these two on the same version), newer than the
 **5.6.0** the analyzers compile against — intentional: analyzers must keep targeting the oldest compiler they should load in. Current Visual Studio (18.12) ships

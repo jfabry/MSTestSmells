@@ -72,10 +72,12 @@ namespace TestSmells.Console
                 severityConfig = SetConfig(options, analyzerIds);
 
                 System.Console.WriteLine("Compiling Solution");
-                var compilations = await Task.WhenAll(solution.Projects.Select(p => p.GetCompilationAsync()));
+                // Each compilation travels with the analyzer options of its project: they hold the .editorconfig settings that are
+                // not severities (UnknownTest.CustomAssertions, MysteryGuest.IgnoredFiles). Severities are on the compilation itself.
+                var projectCompilations = await Task.WhenAll(solution.Projects.Select(async p => (Options: p.AnalyzerOptions, Compilation: await p.GetCompilationAsync())));
 
                 System.Console.WriteLine("Analyzing Solution");
-                diagnostics = await AnalyzeSolution(diagnostics, projectSummaries, testMethodsBag, analyzers, severityConfig, compilations);
+                diagnostics = await AnalyzeSolution(diagnostics, projectSummaries, testMethodsBag, analyzers, severityConfig, projectCompilations);
 
                 System.Console.WriteLine("Finalized Analysis");
 
@@ -112,10 +114,10 @@ namespace TestSmells.Console
             }
         }
 
-        private static async Task<List<Diagnostic>> AnalyzeSolution(List<Diagnostic> diagnostics, ConcurrentBag<ProjectSummary> projectSummaries, ConcurrentBag<ISymbol> testMethodsBag, ImmutableArray<DiagnosticAnalyzer> analyzers, Dictionary<string, string?> severityConfig, Compilation?[] compilations)
+        private static async Task<List<Diagnostic>> AnalyzeSolution(List<Diagnostic> diagnostics, ConcurrentBag<ProjectSummary> projectSummaries, ConcurrentBag<ISymbol> testMethodsBag, ImmutableArray<DiagnosticAnalyzer> analyzers, Dictionary<string, string?> severityConfig, (AnalyzerOptions Options, Compilation? Compilation)[] projectCompilations)
         {
-            var analysis = compilations.OfType<Compilation>()
-                                .Select(c => ProcessCompilation(c, analyzers, projectSummaries, testMethodsBag, severityConfig)).ToArray();
+            var analysis = projectCompilations.Where(p => p.Compilation is not null)
+                                .Select(p => ProcessCompilation(p.Compilation!, p.Options, analyzers, projectSummaries, testMethodsBag, severityConfig)).ToArray();
             return (await Task.WhenAll(analysis)).SelectMany(x => x).ToList();
         }
 
@@ -149,6 +151,11 @@ namespace TestSmells.Console
 
             if (configJson is null)
             {
+                // -i without a JSON config: no project value is used and no value is set, so every setting has its default
+                if (options.IgnoreExistingConfig)
+                {
+                    SettingSingleton.SetSettings(new Dictionary<string, string>(), true);
+                }
                 return new();
             }
             else
@@ -182,6 +189,7 @@ namespace TestSmells.Console
 
         private static async Task<Diagnostic[]> ProcessCompilation(
             Compilation compilation,
+            AnalyzerOptions analyzerOptions,
             ImmutableArray<DiagnosticAnalyzer> analyzers,
             ConcurrentBag<ProjectSummary> projectSummariesBag,
             ConcurrentBag<ISymbol> testMethodsBags,
@@ -192,7 +200,7 @@ namespace TestSmells.Console
             if ((testClassAttr is not null) && (testMethodAttr is not null))
             {
 
-                var analyzerTask = compilation.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync();
+                var analyzerTask = compilation.WithAnalyzers(analyzers, analyzerOptions).GetAnalyzerDiagnosticsAsync();
 
                 CountTests(compilation, testClassAttr, testMethodAttr, out int testClassAmount, out int testMethodAmount, out ISymbol[] allTestMethods);
                 foreach (var symbol in allTestMethods)
