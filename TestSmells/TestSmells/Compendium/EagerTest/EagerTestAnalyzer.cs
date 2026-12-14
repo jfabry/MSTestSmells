@@ -35,7 +35,7 @@ namespace TestSmells.Compendium.EagerTest
         /// Walks the test body once and returns its assignments (simple assignments and variable declarators) and its
         /// invocations of the relevant assertion methods.
         /// </summary>
-        private static (IOperation[], IInvocationOperation[]) GetAssertionsAndAssignments(IBlockOperation blockOperation, IMethodSymbol[] relevantAssertions)
+        private static (IOperation[], IInvocationOperation[]) GetAssertionsAndAssignments(IBlockOperation blockOperation, HashSet<IMethodSymbol> relevantAssertions)
         {
             var assignments = new List<IOperation>();
             var assertions = new List<IInvocationOperation>();
@@ -83,7 +83,7 @@ namespace TestSmells.Compendium.EagerTest
         /// the test method and then the assertions as additional locations. Methods are compared by their original definition, so
         /// two instantiations of one generic method count as one.
         /// </summary>
-        internal static Action<OperationBlockAnalysisContext> AnalyzeMethodBody(IMethodSymbol[] relevantAssertions)
+        internal static Action<OperationBlockAnalysisContext> AnalyzeMethodBody(HashSet<IMethodSymbol> relevantAssertions)
         {
             return (context) =>
             {

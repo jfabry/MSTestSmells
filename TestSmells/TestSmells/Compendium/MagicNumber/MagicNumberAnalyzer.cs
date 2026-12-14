@@ -31,7 +31,7 @@ namespace TestSmells.Compendium.MagicNumber
         /// <summary>
         /// The AreEqual and AreNotEqual overloads (of Assert and CollectionAssert).
         /// </summary>
-        internal static IMethodSymbol[] RelevantAssertions(Compilation compilation)
+        internal static HashSet<IMethodSymbol> RelevantAssertions(Compilation compilation)
         {
             return TestUtils.GetAssertionMethodSymbols(compilation, SmellSpecificAssertionMethodNames);
         }
@@ -42,7 +42,7 @@ namespace TestSmells.Compendium.MagicNumber
         /// does not matter where they are written. The report is at the argument as written (with its name, if it has one), and its
         /// text is the message argument.
         /// </summary>
-        internal static Action<OperationAnalysisContext> AnalyzeInvocation(ISymbol[] assertionMethods)
+        internal static Action<OperationAnalysisContext> AnalyzeInvocation(HashSet<IMethodSymbol> assertionMethods)
         {
             return (OperationAnalysisContext context) =>
             {

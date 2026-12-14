@@ -28,11 +28,13 @@ namespace TestSmells.Compendium.UnknownTest
         /// During the analysis of a test method, collects the invocations that count as assertions (see IsCountedAsAssertion),
         /// including calls with a dynamic argument; the verdict is given when the method ends.
         /// </summary>
-        internal static void RegisterTwoPartAnalysis(SymbolStartAnalysisContext context, IEnumerable<IMethodSymbol> assertionSymbols)
+        internal static void RegisterTwoPartAnalysis(SymbolStartAnalysisContext context, HashSet<IMethodSymbol> assertionSymbols)
         {
             ConcurrentBag<IOperation> assertionBag = new ConcurrentBag<IOperation>();
+            // The CustomAssertions setting of the file, read once per test method instead of once per invocation
+            var customAssertionsPerFile = new ConcurrentDictionary<SyntaxTree, List<string>>();
 
-            context.RegisterOperationAction(CollectAssertionsAndHelperAssertions(assertionSymbols, assertionBag), OperationKind.Invocation, OperationKind.DynamicInvocation);
+            context.RegisterOperationAction(CollectAssertionsAndHelperAssertions(assertionSymbols, assertionBag, customAssertionsPerFile), OperationKind.Invocation, OperationKind.DynamicInvocation);
             context.RegisterSymbolEndAction(AnalyzeAssertions(assertionBag));
         }
 
@@ -54,13 +56,12 @@ namespace TestSmells.Compendium.UnknownTest
         /// Returns an action that collects every invocation that counts as an assertion. The custom assertion names are read from
         /// the options of the file the invocation is in.
         /// </summary>
-        private static Action<OperationAnalysisContext> CollectAssertionsAndHelperAssertions(IEnumerable<IMethodSymbol> assertionSymbols, ConcurrentBag<IOperation> methodBag)
+        private static Action<OperationAnalysisContext> CollectAssertionsAndHelperAssertions(HashSet<IMethodSymbol> assertionSymbols, ConcurrentBag<IOperation> methodBag, ConcurrentDictionary<SyntaxTree, List<string>> customAssertionsPerFile)
         {
             return (OperationAnalysisContext context) =>
             {
-                var fileOptions = context.Options.AnalyzerConfigOptionsProvider.GetOptions(context.FilterTree);
-
-                var customAssertionNames = GetCustomAssertionsFromOptions(fileOptions);
+                // Only read when the call is not one of the assertion methods and has no "assert" in its name
+                Func<List<string>> customAssertionNames = () => TestUtils.GetOptionsOfFile(context, customAssertionsPerFile, GetCustomAssertionsFromOptions);
 
 
                 if (context.Operation is IInvocationOperation invocation)
@@ -108,7 +109,7 @@ namespace TestSmells.Compendium.UnknownTest
         /// AssertionMethodNames, if its name contains "assert" in any case (so helper assertion methods count) or if its name is
         /// listed in CustomAssertions.
         /// </summary>
-        private static bool IsCountedAsAssertion(IEnumerable<IMethodSymbol> assertionSymbols, IMethodSymbol calledMethod, List<string> customAssertionNames)
+        private static bool IsCountedAsAssertion(HashSet<IMethodSymbol> assertionSymbols, IMethodSymbol calledMethod, Func<List<string>> customAssertionNames)
         {
             return TestUtils.MethodIsInList(calledMethod, assertionSymbols) || NameCountsAsAssertion(calledMethod.Name, customAssertionNames);
         }
@@ -116,9 +117,9 @@ namespace TestSmells.Compendium.UnknownTest
         /// <summary>
         /// True if the name contains "assert" in any case or is listed in CustomAssertions; false for a null name.
         /// </summary>
-        private static bool NameCountsAsAssertion(string name, List<string> customAssertionNames)
+        private static bool NameCountsAsAssertion(string name, Func<List<string>> customAssertionNames)
         {
-            return name != null && (name.ToLower().Contains("assert") || customAssertionNames.Contains(name));
+            return name != null && (name.ToLower().Contains("assert") || customAssertionNames().Contains(name));
         }
     }
 }

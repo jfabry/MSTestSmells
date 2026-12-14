@@ -33,7 +33,9 @@ add or change a smell, a fix or a CLI option.
 ### Analyzer project (`TestSmells/TestSmells`)
 
 - `Compendium/AnalyzerCompendium.cs` — the **single registered `DiagnosticAnalyzer`** for all 14 smells.
-  `CompilationStartAction` resolves the MSTest/`System` symbols (bails out if MSTest isn't referenced), then a
+  `CompilationStartAction` resolves the MSTest/`System` symbols (bails out if MSTest isn't referenced; a missing `IgnoreAttribute` only
+  leaves out `IgnoredTest`, and a missing `Thread.Sleep` only `SleepyTest`: `Thread` is looked up with `GetTypesByMetadataName`, because
+  `GetTypeByMetadataName` gives null when two references define the type), then a
   `RegisterSymbolStartAction` over `SymbolKind.Method` filters to the test methods (`TestMethodFinder`, see below)
   and wires each smell. Two smells are the exception: `IgnoredTest` is a plain `RegisterSymbolAction`, and
   `GeneralFixture` works per test class (see below).
@@ -46,14 +48,18 @@ add or change a smell, a fix or a CLI option.
 - `Compendium/<Smell>/Resources.resx` (+ generated `Resources.Designer.cs`) — `AnalyzerTitle`,
   `AnalyzerMessageFormat`, `AnalyzerDescription`. Format-string args must match what `Diagnostic.Create` passes.
 - `Compendium/GeneralFixture/GeneralFixtureAnalyzer.cs` — the one smell that works per `[TestClass]` instead of per test method:
-  `RegisterClassAnalysis` (called from `CompilationAction`, right after the `TestClass`/`TestMethod` lookups and before the
-  `Ignore`/`Thread` checks, so it doesn't depend on them) registers a `RegisterSymbolStartAction` over `SymbolKind.NamedType`, compares
+  `RegisterClassAnalysis` (called from `CompilationAction`, right after the `TestClass`/`TestMethod` lookups, so it doesn't depend on
+  the other symbols) registers a `RegisterSymbolStartAction` over `SymbolKind.NamedType`, compares
   `[TestInitialize]` field assignments with the field references in each test, and reports in `RegisterSymbolEndAction`. It resolves
   `TestInitializeAttribute` itself and just skips the smell if it is missing. (Until the merge into the Compendium it was a
   standalone `[DiagnosticAnalyzer]`; there is no known reason it was separate.)
 - `Utils.cs` (`TestUtils`) — shared helpers: `AssertionMethodNames` (Assert/CollectionAssert/StringAssert method names),
   `GetAssertionMethodSymbols`, `MethodIsInList`, `AttributeIsInSymbol`, `GetBlockOperation`,
-  `CollectAssertions`, and `MethodNameProperty`/`ImmProperty` helpers.
+  `CollectAssertions`, `GetOptionsOfFile`, and `MethodNameProperty`/`ImmProperty` helpers. The assertion lists (`GetAssertionMethodSymbols` and each
+  smell's `RelevantAssertions`) are `HashSet<IMethodSymbol>`s compared by symbol equality, and `MethodIsInList` has an overload for them: every invocation of
+  a test is looked up in several of them, and the scan of a list of 160 symbols cost about 6 µs per call against 0.05 µs for the lookup (measured with a
+  throwaway benchmark). Settings that are read from the options (`UnknownTest.CustomAssertions`, `MysteryGuest.IgnoredFiles`) go through `GetOptionsOfFile`,
+  with one cache per test method, so they are read and split once per method and only when needed, not for every invocation or literal.
 - `TestMethodFinder.cs` — decides which methods are test methods, for every smell and for `IgnoredTest` (one instance per compilation, made in
   `CompilationAction`). A test method has `[TestMethod]` (or a subclass such as `[DataTestMethod]`) applied to the method itself (an override does not
   inherit it, and MSTest does not run such an override either) and is declared in a class that is a `[TestClass]`, **or a base class of a `[TestClass]`
@@ -164,7 +170,7 @@ added back explicitly.
 dotnet build TestSmells/TestSmells.Test/TestSmells.Test.csproj     # analyzers + code fixes + tests (verified: 0 errors)
 dotnet build TestSmells.Console/TestSmells.Console.csproj          # CLI (verified: 0 errors)
 dotnet build TestSmells/TestSmells.TestCorpus/TestSmells.TestCorpus.csproj   # checks that every corpus file compiles (verified: 0 warnings, 0 errors); its tests are not meant to pass (131 of 300 fail on purpose; the ones touching a hard-coded path are ignored, see Test architecture)
-dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj     # all 297 tests pass, ~30 s
+dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj     # all 298 tests pass, ~30 s
 dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj --filter "TestCategory!=KnownBug"   # leaves out the tests that document an unfixed bug (there are none at the moment, see Test architecture)
 dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj --filter "FullyQualifiedName~EagerTest"
 dotnet run --project TestSmells.Console -- -s <path\to\solution.sln> -o out.csv -m methods.csv
@@ -203,7 +209,7 @@ nuget.org source still applies).
   build output until a folder has `TestSmells.TestCorpus/TestSmells.TestCorpus.csproj` as a child). Files in the fixes corpus are read with `FixSource(file)`, a
   helper over `Corpus.ReadFix(Smell, ...)`; a test class that reads from both has both helpers (the code fix test classes mostly do). Members: `At(...)` (1-based lines/columns, exclusive end column), `Diag(smell, location, messageArguments...)`
   (chain `.WithAdditionalLocation(...)` for `Diagnostic.AdditionalLocations`, as EagerTest and DuplicateAssert have), `VerifyAsync`, `VerifyWithOptionsAsync`
-  (extra `.editorconfig` lines), `VerifyFixAsync<TCodeFix>` (code fixes: the `...Fixed.cs` corpus file is the expected result) and
+  (extra `.editorconfig` lines), `VerifyWithoutAssemblyAsync` (leaves one reference out, to test a compilation that lacks a symbol such as `Thread`), `VerifyFixAsync<TCodeFix>` (code fixes: the `...Fixed.cs` corpus file is the expected result) and
   `VerifyEmptyProgramAsync<TAnalyzer>` (smoke test). All of it is XML-documented for IntelliSense; what a smell's message
   arguments are is defined by its `AnalyzerMessageFormat` in `Resources.resx`.
   The helper compiles against `TestSmellReferenceAssembly.Assemblies()` (net10.0 ref pack + MSTest 3.1.1) and runs the `AnalyzerCompendium` with

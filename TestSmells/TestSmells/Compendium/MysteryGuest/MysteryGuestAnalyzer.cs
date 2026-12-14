@@ -137,11 +137,13 @@ namespace TestSmells.Compendium.MysteryGuest
             ConcurrentBag<IInvocationOperation> writeBag = new ConcurrentBag<IInvocationOperation>();
             ConcurrentBag<IInvocationOperation> readBag = new ConcurrentBag<IInvocationOperation>();
             ConcurrentBag<ILiteralOperation> ignoredFilesBag = new ConcurrentBag<ILiteralOperation>();
+            // The IgnoredFiles setting of the file, read once per test method instead of once per literal
+            var ignoredFilesPerFile = new ConcurrentDictionary<SyntaxTree, List<string>>();
 
 
             
 
-            context.RegisterOperationAction(AnalyzeLiteralOperations(ignoredFilesBag), OperationKind.Literal);
+            context.RegisterOperationAction(AnalyzeLiteralOperations(ignoredFilesBag, ignoredFilesPerFile), OperationKind.Literal);
             context.RegisterOperationAction(AnalyzeInvocationOperations(writeBag, readBag, fileSymbols), OperationKind.Invocation);
 
 
@@ -170,17 +172,16 @@ namespace TestSmells.Compendium.MysteryGuest
         /// literals written in the method count: a field or class-level constant that it references does not, while the literal in
         /// a local variable's initializer does.
         /// </summary>
-        private static Action<OperationAnalysisContext> AnalyzeLiteralOperations(ConcurrentBag<ILiteralOperation> ignoredFilesBag)
+        private static Action<OperationAnalysisContext> AnalyzeLiteralOperations(ConcurrentBag<ILiteralOperation> ignoredFilesBag, ConcurrentDictionary<SyntaxTree, List<string>> ignoredFilesPerFile)
         {
             return (OperationAnalysisContext context) =>
             {
-                var fileOptions = context.Options.AnalyzerConfigOptionsProvider.GetOptions(context.FilterTree);
-                List<string> ignoredFilesList = GetIgnoredFilesFromOptions(fileOptions);
-
                 var literal = (ILiteralOperation)context.Operation;
 
                 if (literal.Type?.SpecialType == SpecialType.System_String && literal.ConstantValue.HasValue)
                 {
+                    // Only string literals need the setting (most literals are numbers)
+                    List<string> ignoredFilesList = TestUtils.GetOptionsOfFile(context, ignoredFilesPerFile, GetIgnoredFilesFromOptions);
                     if (ignoredFilesList.Any(f => literal.ConstantValue.Value.ToString().Contains(f)))
                     {
                         ignoredFilesBag.Add(literal);

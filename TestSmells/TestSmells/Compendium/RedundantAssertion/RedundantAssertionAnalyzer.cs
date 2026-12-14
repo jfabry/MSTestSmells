@@ -56,7 +56,7 @@ namespace TestSmells.Compendium.RedundantAssertion
         /// IsSubsetOf, IsNotSubsetOf, Contains, StartsWith and EndsWith. <c>CollectionAssert.Contains</c> is matched too, but its
         /// parameters are not among the compared ones (ArgNames), so it is never reported.
         /// </summary>
-        internal static IMethodSymbol[] RelevantAssertions(Compilation compilation)
+        internal static HashSet<IMethodSymbol> RelevantAssertions(Compilation compilation)
         {
             return TestUtils.GetAssertionMethodSymbols(compilation, SmellSpecificAssertionMethodNames);
         }
@@ -66,7 +66,7 @@ namespace TestSmells.Compendium.RedundantAssertion
         /// Returns an action that reports a comparison whose two compared arguments (expected and actual, subset and superset,
         /// value and substring, ...) are similar (see AreSimilarArguments), such as <c>Assert.AreEqual(x, x)</c>.
         /// </summary>
-        internal static Action<OperationAnalysisContext> AnalyzeInvocations(IEnumerable<IMethodSymbol> assertionSymbols)
+        internal static Action<OperationAnalysisContext> AnalyzeInvocations(HashSet<IMethodSymbol> assertionSymbols)
         {
             return (OperationAnalysisContext context) =>
             {

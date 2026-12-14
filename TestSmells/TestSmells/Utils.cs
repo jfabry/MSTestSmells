@@ -75,9 +75,10 @@ namespace TestSmells
 
         /// <summary>
         /// All overloads of the methods in nameList (default: AssertionMethodNames) on Assert, StringAssert and CollectionAssert;
-        /// a type that is missing from the compilation is skipped.
+        /// a type that is missing from the compilation is skipped. It is a set (compared by symbol equality) because every
+        /// invocation of a test is looked up in it, see <see cref="MethodIsInList(IMethodSymbol, HashSet{IMethodSymbol})"/>.
         /// </summary>
-        public static IMethodSymbol[] GetAssertionMethodSymbols(Compilation compilation, string[] nameList = null)
+        public static HashSet<IMethodSymbol> GetAssertionMethodSymbols(Compilation compilation, string[] nameList = null)
         {
             INamedTypeSymbol[] assertTypes = {
                 compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.Assert"),
@@ -99,9 +100,7 @@ namespace TestSmells
                 }
             }
 
-            return assertionSymbols
-                    .Distinct<IMethodSymbol>(SymbolEqualityComparer.Default)
-                    .ToArray();
+            return new HashSet<IMethodSymbol>(assertionSymbols, SymbolEqualityComparer.Default);
         }
 
         /// <summary>
@@ -115,6 +114,30 @@ namespace TestSmells
 
             return methodList.Any(function => SymbolEquals(symbol.OriginalDefinition, function));
 
+        }
+
+        /// <summary>
+        /// Same check as <see cref="MethodIsInList(IMethodSymbol, IEnumerable{ISymbol})"/> for a set of method symbols compared by
+        /// symbol equality (as <see cref="GetAssertionMethodSymbols"/> returns), with a hash lookup instead of a scan of the list.
+        /// The assertion lists have more than 150 entries and every invocation of a test is checked against several of them, so
+        /// the scan was measurable: about 6 microseconds per call against 0.05 for the lookup.
+        /// </summary>
+        public static bool MethodIsInList(IMethodSymbol symbol, HashSet<IMethodSymbol> methodSet)
+        {
+            if (symbol == null) return false;
+
+            return methodSet.Contains(symbol.OriginalDefinition);
+        }
+
+        /// <summary>
+        /// The value that <paramref name="read"/> makes from the analyzer config options of the file the operation is in, kept in
+        /// <paramref name="cache"/> per syntax tree. Reading and splitting a setting for every invocation or literal of a test
+        /// method is wasteful, so an analysis makes one cache per test method (its operations are normally all in one file) and the
+        /// setting is read once per method, and only when it is needed.
+        /// </summary>
+        public static T GetOptionsOfFile<T>(OperationAnalysisContext context, ConcurrentDictionary<SyntaxTree, T> cache, Func<AnalyzerConfigOptions, T> read)
+        {
+            return cache.GetOrAdd(context.FilterTree, tree => read(context.Options.AnalyzerConfigOptionsProvider.GetOptions(tree)));
         }
 
         public static bool SymbolEquals(ISymbol s1, ISymbol s2)
@@ -164,7 +187,7 @@ namespace TestSmells
         /// <see cref="IDynamicInvocationOperation"/> when <see cref="IsDynamicAssertionCall"/> says it is an assertion, so a
         /// consumer that needs the target method has to filter the bag for <see cref="IInvocationOperation"/>.
         /// </summary>
-        public static Action<OperationAnalysisContext> CollectAssertions(IEnumerable<IMethodSymbol> assertionSymbols, ConcurrentBag<IOperation> assertionBag)
+        public static Action<OperationAnalysisContext> CollectAssertions(HashSet<IMethodSymbol> assertionSymbols, ConcurrentBag<IOperation> assertionBag)
         {
             return (OperationAnalysisContext context) =>
             {

@@ -67,8 +67,9 @@ namespace TestSmells.Compendium
         }
         /// <summary>
         /// Runs once per compilation: looks up the MSTest and System symbols the smells need and registers the smells.
-        /// GeneralFixture, which works per test class, is registered as soon as the TestClass and TestMethod attributes are found;
-        /// the other smells only if the Ignore attribute and Thread.Sleep are found too. Most of them hang off one symbol-start
+        /// GeneralFixture, which works per test class, is registered as soon as the TestClass and TestMethod attributes are found, and
+        /// so are the other smells, except that IgnoredTest needs the Ignore attribute and SleepyTest Thread.Sleep: a smell whose
+        /// symbols are missing is left out on its own. Most of them hang off one symbol-start
         /// action that keeps only the test methods (<see cref="TestMethodFinder"/>: the [TestMethod]s of [TestClass]es, also when they
         /// are declared in a base class); IgnoredTest is a plain symbol action. Nothing is registered when the project does not
         /// reference MSTest.
@@ -86,16 +87,15 @@ namespace TestSmells.Compendium
             var testMethods = new TestMethodFinder(compilationContext.Compilation, testClassAttr, testMethodAttr);
 
             // General Fixture works per test class, not per test method, so it has its own registration.
-            // It comes before the checks below so that it does not depend on them.
             GeneralFixtureAnalyzer.RegisterClassAnalysis(compilationContext, testClassAttr, testMethodAttr);
 
+            // Ignored Test needs the Ignore attribute and Sleepy Test needs Thread.Sleep. A smell whose symbols are missing is left
+            // out on its own, the others do not depend on it. Thread is looked up by all its definitions, because it can be defined in
+            // more than one assembly (a project that references an old contract package next to the framework), and then
+            // GetTypeByMetadataName gives null.
             var ignoreAttr = compilationContext.Compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.IgnoreAttribute");
-            if (ignoreAttr is null) { return; }
-
-            var threadClass = compilationContext.Compilation.GetTypeByMetadataName("System.Threading.Thread");
-            if (threadClass is null) { return; }
-            var threadSleep = new List<IMethodSymbol>(from m in threadClass.GetMembers("Sleep") select (IMethodSymbol)m);
-            if (threadSleep.Count == 0) { return; }
+            var threadSleep = compilationContext.Compilation.GetTypesByMetadataName("System.Threading.Thread")
+                .SelectMany(thread => thread.GetMembers("Sleep")).OfType<IMethodSymbol>().ToList();
 
             var allAssertionMethods = TestUtils.GetAssertionMethodSymbols(compilationContext.Compilation);
             var magicNumberAssertions = MagicNumberAnalyzer.RelevantAssertions(compilationContext.Compilation);
@@ -117,7 +117,10 @@ namespace TestSmells.Compendium
                 //Conditional Test
                 ConditionalTestAnalyzer.RegisterOperationActions(symbolStartContext);
                 //Sleepy Test
-                symbolStartContext.RegisterOperationAction(SleepyTestAnalyzer.AnalyzeInvocation(threadSleep), OperationKind.Invocation);
+                if (threadSleep.Count > 0)
+                {
+                    symbolStartContext.RegisterOperationAction(SleepyTestAnalyzer.AnalyzeInvocation(threadSleep), OperationKind.Invocation);
+                }
 
 
                 //Magic Number
@@ -144,7 +147,10 @@ namespace TestSmells.Compendium
             , SymbolKind.Method);
 
             //Ignored Test
-            compilationContext.RegisterSymbolAction(IgnoredTestAnalyzer.CheckMethodSymbol(ignoreAttr, testMethods), SymbolKind.Method);
+            if (ignoreAttr != null)
+            {
+                compilationContext.RegisterSymbolAction(IgnoredTestAnalyzer.CheckMethodSymbol(ignoreAttr, testMethods), SymbolKind.Method);
+            }
         }
 
     }

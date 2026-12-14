@@ -132,6 +132,18 @@ namespace TestSmells.Test
         }
 
         /// <summary>
+        /// Like <see cref="VerifyAsync"/>, but one assembly is left out of the references, to test a compilation that lacks some symbol
+        /// (for instance <c>System.Threading.Thread</c>, which is defined in <c>System.Threading.Thread.dll</c>). The source must not
+        /// need that assembly. Throws if no reference has that name, so a mistyped name does not make the test pass for nothing.
+        /// </summary>
+        /// <param name="smell">The smell under test (its diagnostic ID). All other Compendium smells are switched off.</param>
+        /// <param name="source">The C# source to analyze.</param>
+        /// <param name="assemblyName">The file name of the reference to leave out, without extension.</param>
+        /// <param name="expected">The diagnostics that must be reported, built with <see cref="Diag"/>. Leave empty when nothing must be reported.</param>
+        public static Task VerifyWithoutAssemblyAsync(string smell, string source, string assemblyName, params DiagnosticResult[] expected)
+            => RunAnalyzerAsync(source, TestOptions.EnableSingleDiagnosticForCompendium(smell), expected, assemblyName);
+
+        /// <summary>
         /// Checks a code fix: the smell must be reported on <paramref name="source"/> exactly as <paramref name="expected"/> says, and
         /// applying the fix must turn <paramref name="source"/> into <paramref name="fixedSource"/>.
         /// </summary>
@@ -170,13 +182,24 @@ namespace TestSmells.Test
             where TAnalyzer : DiagnosticAnalyzer, new()
             => new CSharpAnalyzerTest<TAnalyzer, DefaultVerifier> { TestCode = "" }.RunAsync();
 
-        private static async Task RunAnalyzerAsync(string source, (string filename, string content) editorConfig, DiagnosticResult[] expected)
+        private static async Task RunAnalyzerAsync(string source, (string filename, string content) editorConfig, DiagnosticResult[] expected, string leftOutAssembly = null)
         {
             var test = new CSharpAnalyzerTest<AnalyzerCompendium, DefaultVerifier>
             {
                 TestCode = source,
                 ReferenceAssemblies = Assemblies,
             };
+            if (leftOutAssembly != null)
+            {
+                test.SolutionTransforms.Add((solution, projectId) =>
+                {
+                    var leftOut = solution.GetProject(projectId).MetadataReferences.OfType<PortableExecutableReference>()
+                        .Where(reference => Path.GetFileNameWithoutExtension(reference.FilePath) == leftOutAssembly).ToList();
+                    if (leftOut.Count == 0) { throw new InvalidOperationException($"No reference named {leftOutAssembly} to leave out."); }
+                    foreach (var reference in leftOut) { solution = solution.RemoveMetadataReference(projectId, reference); }
+                    return solution;
+                });
+            }
             test.TestState.AnalyzerConfigFiles.Add(editorConfig);
             test.ExpectedDiagnostics.AddRange(expected);
             await test.RunAsync();

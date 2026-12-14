@@ -29,7 +29,7 @@ namespace TestSmells.Compendium.DuplicateAssert
         /// with a dynamic argument is collected too (see <see cref="TestUtils.CollectAssertions"/>) and compared by its syntax like
         /// the others.
         /// </summary>
-        internal static void RegisterTwoPartAnalysis(SymbolStartAnalysisContext context, IEnumerable<IMethodSymbol> assertionSymbols)
+        internal static void RegisterTwoPartAnalysis(SymbolStartAnalysisContext context, HashSet<IMethodSymbol> assertionSymbols)
         {
             ConcurrentBag<IOperation> assertionBag = new ConcurrentBag<IOperation>();
 

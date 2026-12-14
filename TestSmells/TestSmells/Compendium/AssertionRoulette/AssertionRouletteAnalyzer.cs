@@ -27,7 +27,7 @@ namespace TestSmells.Compendium.AssertionRoulette
         /// Collects the assertions of the test method while it is analyzed and judges them together when the method ends. An
         /// assertion with a dynamic argument is collected too (see <see cref="TestUtils.CollectAssertions"/>).
         /// </summary>
-        internal static void RegisterTwoPartAnalysis(SymbolStartAnalysisContext context, IEnumerable<IMethodSymbol> assertionSymbols)
+        internal static void RegisterTwoPartAnalysis(SymbolStartAnalysisContext context, HashSet<IMethodSymbol> assertionSymbols)
         {
             ConcurrentBag<IOperation> assertionBag = new ConcurrentBag<IOperation>();
 

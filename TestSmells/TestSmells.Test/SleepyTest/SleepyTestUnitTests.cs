@@ -24,5 +24,13 @@ namespace TestSmells.Test.SleepyTest
         [TestMethod]
         public Task TestWithoutSleep() =>
             VerifyAsync(Smell, Source("TestWithoutSleep.cs"));
+
+        // SleepyTest needs the Thread type. When the compilation has none (here: System.Threading.Thread.dll is left out of the
+        // references), only SleepyTest stops, the other smells keep working: they used to be switched off with it, silently.
+        // EmptyTest is the probe.
+        [TestMethod]
+        public Task OtherSmellsStillWorkWithoutThread() =>
+            VerifyWithoutAssemblyAsync("EmptyTest", Corpus.Read("EmptyTest", "Emptytest.cs"), "System.Threading.Thread",
+                Diag("EmptyTest", At(9, 21, 9, 32), "TestMethod1"));
     }
 }

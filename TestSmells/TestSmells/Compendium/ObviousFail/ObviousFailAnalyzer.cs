@@ -2,6 +2,7 @@
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 
@@ -25,7 +26,7 @@ namespace TestSmells.Compendium.ObviousFail
         /// <summary>
         /// The IsTrue and IsFalse overloads.
         /// </summary>
-        internal static IMethodSymbol[] RelevantAssertions(Compilation compilation)
+        internal static HashSet<IMethodSymbol> RelevantAssertions(Compilation compilation)
         {
             return TestUtils.GetAssertionMethodSymbols(compilation, SmellSpecificAssertionMethodNames);
         }
@@ -37,7 +38,7 @@ namespace TestSmells.Compendium.ObviousFail
         /// not matter where it is written (<c>message: "x", condition: true</c>). The message shows the invocation text, with tabs
         /// replaced by four spaces.
         /// </summary>
-        internal static Action<OperationAnalysisContext> AnalyzeAssertions(ISymbol[] assertionMethods)
+        internal static Action<OperationAnalysisContext> AnalyzeAssertions(HashSet<IMethodSymbol> assertionMethods)
         {
             return (OperationAnalysisContext context) =>
             {
