@@ -159,18 +159,52 @@ namespace TestSmells
 
         /// <summary>
         /// Returns an operation action that adds every invocation of one of the assertion methods to the bag, for a
-        /// symbol-end action to analyze.
+        /// symbol-end action to analyze. It has to be registered for <c>OperationKind.Invocation</c> and
+        /// <c>OperationKind.DynamicInvocation</c>: a call with a dynamic argument ends up in the bag as an
+        /// <see cref="IDynamicInvocationOperation"/> when <see cref="IsDynamicAssertionCall"/> says it is an assertion, so a
+        /// consumer that needs the target method has to filter the bag for <see cref="IInvocationOperation"/>.
         /// </summary>
-        public static Action<OperationAnalysisContext> CollectAssertions(IEnumerable<IMethodSymbol> assertionSymbols, ConcurrentBag<IInvocationOperation> assertionBag)
+        public static Action<OperationAnalysisContext> CollectAssertions(IEnumerable<IMethodSymbol> assertionSymbols, ConcurrentBag<IOperation> assertionBag)
         {
             return (OperationAnalysisContext context) =>
             {
-                var invocation = (IInvocationOperation)context.Operation;
-                if (MethodIsInList(invocation.TargetMethod, assertionSymbols))
+                if (context.Operation is IInvocationOperation invocation)
                 {
-                    assertionBag.Add(invocation);
+                    if (MethodIsInList(invocation.TargetMethod, assertionSymbols))
+                    {
+                        assertionBag.Add(invocation);
+                    }
+                }
+                else if (context.Operation is IDynamicInvocationOperation dynamicInvocation)
+                {
+                    if (IsDynamicAssertionCall(dynamicInvocation, assertionSymbols))
+                    {
+                        assertionBag.Add(dynamicInvocation);
+                    }
                 }
             };
+        }
+
+        /// <summary>
+        /// The name of the member a dynamic invocation calls (<c>"AreEqual"</c> for <c>Assert.AreEqual(1, d)</c>), or null if it
+        /// does not call a named member (<c>d(1)</c>).
+        /// </summary>
+        public static string DynamicInvocationName(IDynamicInvocationOperation invocation)
+        {
+            return (invocation.Operation as IDynamicMemberReferenceOperation)?.MemberName;
+        }
+
+        /// <summary>
+        /// True if the call is one of the assertion methods. When an argument is <c>dynamic</c> the overload is chosen at run time,
+        /// so the call has no target method and cannot be looked up in the list; it is recognized by the type it is called on and
+        /// the name instead (<c>Assert.AreEqual(1, d)</c>), whichever overload that would be.
+        /// </summary>
+        public static bool IsDynamicAssertionCall(IDynamicInvocationOperation invocation, IEnumerable<IMethodSymbol> assertionSymbols)
+        {
+            var member = invocation.Operation as IDynamicMemberReferenceOperation;
+            if (member?.ContainingType == null) { return false; }
+
+            return assertionSymbols.Any(symbol => symbol.Name == member.MemberName && SymbolEquals(symbol.ContainingType, member.ContainingType));
         }
 
 

@@ -197,5 +197,13 @@ namespace TestSmells.Test.AssertionRoulette
             VerifyAsync(Smell, Source("EdgeCases", "AssertsInNestedBlocks.cs"),
                 Diag(Smell, At(16, 17, 16, 43), "AreEqual"),
                 Diag(Smell, At(23, 17, 23, 43), "AreEqual"));
+
+        // An assertion with a dynamic argument is bound at run time, so there is no telling whether it takes a message: it counts
+        // towards the number of assertions (the first method reports the assertion before it) but is never reported itself (the
+        // second method has two of them and nothing is reported).
+        [TestMethod]
+        public Task DynamicAssertionCountsButIsNotReported() =>
+            VerifyAsync(Smell, Source("EdgeCases", "DynamicAssertion.cs"),
+                Diag(Smell, At(15, 13, 15, 34), "AreEqual"));
     }
 }

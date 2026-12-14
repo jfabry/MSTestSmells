@@ -30,5 +30,14 @@ namespace TestSmells.Test.UnknownTest
         public Task TestWithHelperAssertionInOptions() =>
             VerifyWithOptionsAsync(Smell, Source("TestWithHelperAssertionInOptions.cs"),
                 "dotnet_diagnostic.UnknownTest.CustomAssertions = MyTestFunction, YourTestFunction");
+
+        // A call with a dynamic argument is bound at run time: it has no target method and is not an invocation operation, but a
+        // dynamic one, which used to be missed (so a test with only such assertions was reported). It is recognized by the type
+        // and the name: Assert.AreEqual(1, d), StringAssert.Contains(d, "ex"), a name with "assert" in it. A dynamic call that
+        // is none of these is not an assertion.
+        [TestMethod]
+        public Task DynamicAssertions() =>
+            VerifyAsync(Smell, Source("DynamicAssertion.cs"),
+                Diag(Smell, At(34, 21, 34, 52), "DynamicCallThatIsNotAnAssertion"));
     }
 }

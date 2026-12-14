@@ -25,13 +25,15 @@ namespace TestSmells.Compendium.DuplicateAssert
 
 
         /// <summary>
-        /// Collects the assertions of the test method while it is analyzed and compares them when the method ends.
+        /// Collects the assertions of the test method while it is analyzed and compares them when the method ends. An assertion
+        /// with a dynamic argument is collected too (see <see cref="TestUtils.CollectAssertions"/>) and compared by its syntax like
+        /// the others.
         /// </summary>
         internal static void RegisterTwoPartAnalysis(SymbolStartAnalysisContext context, IEnumerable<IMethodSymbol> assertionSymbols)
         {
-            ConcurrentBag<IInvocationOperation> assertionBag = new ConcurrentBag<IInvocationOperation>();
+            ConcurrentBag<IOperation> assertionBag = new ConcurrentBag<IOperation>();
 
-            context.RegisterOperationAction(TestUtils.CollectAssertions(assertionSymbols, assertionBag), OperationKind.Invocation);
+            context.RegisterOperationAction(TestUtils.CollectAssertions(assertionSymbols, assertionBag), OperationKind.Invocation, OperationKind.DynamicInvocation);
             context.RegisterSymbolEndAction(AnalyzeAssertions(assertionBag));
         }
 
@@ -40,7 +42,7 @@ namespace TestSmells.Compendium.DuplicateAssert
         /// at the group's first assertion, in source order. The message lists the line numbers; the additional locations are the
         /// test method, then the group.
         /// </summary>
-        private static Action<SymbolAnalysisContext> AnalyzeAssertions(ConcurrentBag<IInvocationOperation> assertionBag)
+        private static Action<SymbolAnalysisContext> AnalyzeAssertions(ConcurrentBag<IOperation> assertionBag)
         {
             return (context) =>
             {
@@ -48,9 +50,9 @@ namespace TestSmells.Compendium.DuplicateAssert
 
                 var assertions = assertionBag.OrderBy(a => a.Syntax.SpanStart).ToArray();
 
-                var similarInvocations = new List<List<IInvocationOperation>>
+                var similarInvocations = new List<List<IOperation>>
                 {
-                    new List<IInvocationOperation> { assertions.First() }
+                    new List<IOperation> { assertions.First() }
                 };
 
                 foreach (var assert in assertions.Skip(1))
@@ -62,7 +64,7 @@ namespace TestSmells.Compendium.DuplicateAssert
                     }
                     else
                     {
-                        similarInvocations.Add(new List<IInvocationOperation> { assert });
+                        similarInvocations.Add(new List<IOperation> { assert });
                     }
                 }
 
@@ -91,7 +93,7 @@ namespace TestSmells.Compendium.DuplicateAssert
         /// Two assertions are duplicates when their syntax is equivalent: the same code, ignoring whitespace and comments. The
         /// comparison includes the bodies of lambdas and anonymous methods, so assertions that differ only there are not duplicates.
         /// </summary>
-        private static bool AreSimilarInvocations(IInvocationOperation invocation1, IInvocationOperation invocation2)
+        private static bool AreSimilarInvocations(IOperation invocation1, IOperation invocation2)
         {
             return invocation1.Syntax.IsEquivalentTo(invocation2.Syntax, topLevel: false);
         }

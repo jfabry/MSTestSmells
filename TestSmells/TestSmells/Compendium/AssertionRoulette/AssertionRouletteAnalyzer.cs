@@ -24,27 +24,30 @@ namespace TestSmells.Compendium.AssertionRoulette
 
 
         /// <summary>
-        /// Collects the assertions of the test method while it is analyzed and judges them together when the method ends.
+        /// Collects the assertions of the test method while it is analyzed and judges them together when the method ends. An
+        /// assertion with a dynamic argument is collected too (see <see cref="TestUtils.CollectAssertions"/>).
         /// </summary>
         internal static void RegisterTwoPartAnalysis(SymbolStartAnalysisContext context, IEnumerable<IMethodSymbol> assertionSymbols)
         {
-            ConcurrentBag<IInvocationOperation> assertionBag = new ConcurrentBag<IInvocationOperation>();
+            ConcurrentBag<IOperation> assertionBag = new ConcurrentBag<IOperation>();
 
-            context.RegisterOperationAction(TestUtils.CollectAssertions(assertionSymbols, assertionBag), OperationKind.Invocation);
+            context.RegisterOperationAction(TestUtils.CollectAssertions(assertionSymbols, assertionBag), OperationKind.Invocation, OperationKind.DynamicInvocation);
             context.RegisterSymbolEndAction(AnalyzeAssertions(assertionBag));
         }
 
         /// <summary>
-        /// Runs at the end of the test method: if it has more than one assertion, reports every assertion without a message.
+        /// Runs at the end of the test method: if it has more than one assertion, reports every assertion without a message. An
+        /// assertion with a dynamic argument counts towards the number of assertions, but is never reported: its overload is only
+        /// known at run time, so there is no telling whether it takes a message.
         /// </summary>
-        internal static Action<SymbolAnalysisContext> AnalyzeAssertions(ConcurrentBag<IInvocationOperation> assertionInvocations)
+        internal static Action<SymbolAnalysisContext> AnalyzeAssertions(ConcurrentBag<IOperation> assertionInvocations)
 
         {
             return (SymbolAnalysisContext context) =>
             {
                 if (assertionInvocations.Count() <= 1) { return; }
 
-                var smellyAssertions = assertionInvocations.Where(invocation => !IsMessageAssertion(invocation.TargetMethod));
+                var smellyAssertions = assertionInvocations.OfType<IInvocationOperation>().Where(invocation => !IsMessageAssertion(invocation.TargetMethod));
 
                 foreach (var assert in smellyAssertions)
                 {

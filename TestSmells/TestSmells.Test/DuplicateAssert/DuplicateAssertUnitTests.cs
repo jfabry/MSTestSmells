@@ -22,6 +22,15 @@ namespace TestSmells.Test.DuplicateAssert
                     .WithAdditionalLocation(At(16, 13, 16, 34))  // 1st assert
                     .WithAdditionalLocation(At(18, 13, 18, 34))); // 2nd assert
 
+        // Assertions with a dynamic argument are collected too and compared by their syntax like the others.
+        [TestMethod]
+        public Task DuplicateDynamicAssertions() =>
+            VerifyAsync(Smell, Source("DynamicAssertion.cs"),
+                Diag(Smell, At(13, 13, 13, 34), "TestMethod1", "13, 14")
+                    .WithAdditionalLocation(At(10, 21, 10, 32))  // method name
+                    .WithAdditionalLocation(At(13, 13, 13, 34))  // 1st assert
+                    .WithAdditionalLocation(At(14, 13, 14, 34))); // 2nd assert
+
         // Two duplicate assertions followed by a unique assertion.
         [TestMethod]
         public Task DuplicateAndNot() =>

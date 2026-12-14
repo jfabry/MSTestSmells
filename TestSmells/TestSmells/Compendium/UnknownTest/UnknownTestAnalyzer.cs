@@ -25,21 +25,21 @@ namespace TestSmells.Compendium.UnknownTest
 
 
         /// <summary>
-        /// During the analysis of a test method, collects the invocations that count as assertions (see IsCountedAsAssertion);
-        /// the verdict is given when the method ends.
+        /// During the analysis of a test method, collects the invocations that count as assertions (see IsCountedAsAssertion),
+        /// including calls with a dynamic argument; the verdict is given when the method ends.
         /// </summary>
         internal static void RegisterTwoPartAnalysis(SymbolStartAnalysisContext context, IEnumerable<IMethodSymbol> assertionSymbols)
         {
-            ConcurrentBag<IInvocationOperation> assertionBag = new ConcurrentBag<IInvocationOperation>();
+            ConcurrentBag<IOperation> assertionBag = new ConcurrentBag<IOperation>();
 
-            context.RegisterOperationAction(CollectAssertionsAndHelperAssertions(assertionSymbols, assertionBag), OperationKind.Invocation);
+            context.RegisterOperationAction(CollectAssertionsAndHelperAssertions(assertionSymbols, assertionBag), OperationKind.Invocation, OperationKind.DynamicInvocation);
             context.RegisterSymbolEndAction(AnalyzeAssertions(assertionBag));
         }
 
         /// <summary>
         /// Runs at the end of the test method: reports the test if it contains no assertion.
         /// </summary>
-        private static Action<SymbolAnalysisContext> AnalyzeAssertions(ConcurrentBag<IInvocationOperation> methodBag)
+        private static Action<SymbolAnalysisContext> AnalyzeAssertions(ConcurrentBag<IOperation> methodBag)
         {
             return (SymbolAnalysisContext context) =>
             {
@@ -54,7 +54,7 @@ namespace TestSmells.Compendium.UnknownTest
         /// Returns an action that collects every invocation that counts as an assertion. The custom assertion names are read from
         /// the options of the file the invocation is in.
         /// </summary>
-        private static Action<OperationAnalysisContext> CollectAssertionsAndHelperAssertions(IEnumerable<IMethodSymbol> assertionSymbols, ConcurrentBag<IInvocationOperation> methodBag)
+        private static Action<OperationAnalysisContext> CollectAssertionsAndHelperAssertions(IEnumerable<IMethodSymbol> assertionSymbols, ConcurrentBag<IOperation> methodBag)
         {
             return (OperationAnalysisContext context) =>
             {
@@ -63,12 +63,21 @@ namespace TestSmells.Compendium.UnknownTest
                 var customAssertionNames = GetCustomAssertionsFromOptions(fileOptions);
 
 
-                var invocation = (IInvocationOperation)context.Operation;
-
-                var calledMethod = invocation.TargetMethod;
-                if (IsCountedAsAssertion(assertionSymbols, calledMethod, customAssertionNames))
+                if (context.Operation is IInvocationOperation invocation)
                 {
-                    methodBag.Add(invocation);
+                    if (IsCountedAsAssertion(assertionSymbols, invocation.TargetMethod, customAssertionNames))
+                    {
+                        methodBag.Add(invocation);
+                    }
+                }
+                else if (context.Operation is IDynamicInvocationOperation dynamicInvocation)
+                {
+                    // The overload is only known at run time: the call is judged by the type and the name
+                    if (TestUtils.IsDynamicAssertionCall(dynamicInvocation, assertionSymbols)
+                        || NameCountsAsAssertion(TestUtils.DynamicInvocationName(dynamicInvocation), customAssertionNames))
+                    {
+                        methodBag.Add(dynamicInvocation);
+                    }
                 }
             };
         }
@@ -101,7 +110,15 @@ namespace TestSmells.Compendium.UnknownTest
         /// </summary>
         private static bool IsCountedAsAssertion(IEnumerable<IMethodSymbol> assertionSymbols, IMethodSymbol calledMethod, List<string> customAssertionNames)
         {
-            return TestUtils.MethodIsInList(calledMethod, assertionSymbols) || calledMethod.Name.ToLower().Contains("assert") || customAssertionNames.Contains(calledMethod.Name);
+            return TestUtils.MethodIsInList(calledMethod, assertionSymbols) || NameCountsAsAssertion(calledMethod.Name, customAssertionNames);
+        }
+
+        /// <summary>
+        /// True if the name contains "assert" in any case or is listed in CustomAssertions; false for a null name.
+        /// </summary>
+        private static bool NameCountsAsAssertion(string name, List<string> customAssertionNames)
+        {
+            return name != null && (name.ToLower().Contains("assert") || customAssertionNames.Contains(name));
         }
     }
 }
