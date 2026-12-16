@@ -18,7 +18,7 @@ The analyzers target the MSTest 3.x assertion API (`Microsoft.VisualStudio.TestT
 |------------------------|------------------------------------------------------------------------------------|
 | Assertion Roulette     | The test has more than one assert, and some of them have no message (or an empty one). |
 | Conditional Test Logic | The test has an `if` or `?:`, a `switch` (statement or expression), or a `for`, `while` or `do` loop. An `else if` chain counts once; `foreach` is not reported. |
-| Duplicate Assert       | The test checks for the same condition multiple times within the same test method. |
+| Duplicate Assert       | The test checks for the same condition multiple times within the same test method (with or without a message; `Fail` and `Inconclusive` check no condition). |
 | Eager Test             | The test has multiple assertions, and they check the results of more than one method. |
 | Empty Test             | The test contains no executable statements.                                        |
 | Exception Handling     | The test throws or catches an exception.                                           |

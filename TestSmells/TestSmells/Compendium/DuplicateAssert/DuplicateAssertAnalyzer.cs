@@ -7,6 +7,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Text;
 
 namespace TestSmells.Compendium.DuplicateAssert
 {
@@ -38,40 +39,32 @@ namespace TestSmells.Compendium.DuplicateAssert
         }
 
         /// <summary>
-        /// Runs at the end of the test method: groups assertions with equivalent syntax and reports every group of two or more
-        /// at the group's first assertion, in source order. The message lists the line numbers; the additional locations are the
-        /// test method, then the group.
+        /// Runs at the end of the test method: groups the assertions that check the same condition (see <see cref="AssertionKey"/>) and
+        /// reports every group of two or more at the group's first assertion, in source order. The message lists the line numbers;
+        /// the additional locations are the test method, then the group. <c>Assert.Fail</c> and <c>Assert.Inconclusive</c> are left
+        /// out (they check no condition), and so are the assertions inside a duplicate assertion, such as in the lambdas of two
+        /// identical <c>ThrowsException</c> calls: they are part of that duplicate, reporting them too says nothing new.
         /// </summary>
         private static Action<SymbolAnalysisContext> AnalyzeAssertions(ConcurrentBag<IOperation> assertionBag)
         {
             return (context) =>
             {
-                if (assertionBag.Count == 0) return;
+                var assertions = assertionBag.Where(assertion => !IsUnconditional(assertion)).OrderBy(a => a.Syntax.SpanStart).ToList();
+                if (assertions.Count < 2) return;
 
-                var assertions = assertionBag.OrderBy(a => a.Syntax.SpanStart).ToArray();
+                var keys = new OperationKey();
+                var duplicateGroups = FindDuplicates(assertions, keys);
+                if (duplicateGroups.Count == 0) { return; }
 
-                var similarInvocations = new List<List<IOperation>>
+                var duplicateSpans = duplicateGroups.SelectMany(group => group).Select(assertion => assertion.Syntax.Span).ToList();
+                var inside = assertions.Where(a => duplicateSpans.Any(span => span != a.Syntax.Span && span.Contains(a.Syntax.Span))).ToList();
+                if (inside.Count > 0)
                 {
-                    new List<IOperation> { assertions.First() }
-                };
-
-                foreach (var assert in assertions.Skip(1))
-                {
-                    var duplicateList = similarInvocations.FirstOrDefault(group => AreSimilarInvocations(assert, group.First()));
-                    if (duplicateList != null)
-                    {
-                        duplicateList.Add(assert);
-                    }
-                    else
-                    {
-                        similarInvocations.Add(new List<IOperation> { assert });
-                    }
+                    duplicateGroups = FindDuplicates(assertions.Except(inside).ToList(), keys);
                 }
 
-                if (similarInvocations.Count == assertions.Count()) { return; }
                 var testLocation = context.Symbol.Locations.First();
-                var duplicateInvocations = similarInvocations.Where(l => l.Count > 1);
-                foreach (var assertionGroup in duplicateInvocations)
+                foreach (var assertionGroup in duplicateGroups)
                 {
 
                     var locations = new List<Location>(from o in assertionGroup select o.Syntax.GetLocation());
@@ -90,12 +83,64 @@ namespace TestSmells.Compendium.DuplicateAssert
         }
 
         /// <summary>
-        /// Two assertions are duplicates when their syntax is equivalent: the same code, ignoring whitespace and comments. The
-        /// comparison includes the bodies of lambdas and anonymous methods, so assertions that differ only there are not duplicates.
+        /// The groups of two or more assertions with the same <see cref="AssertionKey"/>, each in source order, the groups in the order
+        /// of their first assertion. One pass over the assertions: a dictionary on the key, not a comparison of every pair.
         /// </summary>
-        private static bool AreSimilarInvocations(IOperation invocation1, IOperation invocation2)
+        private static List<List<IOperation>> FindDuplicates(List<IOperation> assertions, OperationKey keys)
         {
-            return invocation1.Syntax.IsEquivalentTo(invocation2.Syntax, topLevel: false);
+            var groupOfKey = new Dictionary<string, List<IOperation>>();
+            var groups = new List<List<IOperation>>();
+            foreach (var assertion in assertions)
+            {
+                var key = AssertionKey(assertion, keys);
+                if (!groupOfKey.TryGetValue(key, out var group))
+                {
+                    group = new List<IOperation>();
+                    groupOfKey.Add(key, group);
+                    groups.Add(group);
+                }
+                group.Add(assertion);
+            }
+            return groups.Where(group => group.Count > 1).ToList();
+        }
+
+        /// <summary>
+        /// Two assertions check the same condition when they call the same assertion method with equivalent arguments, as
+        /// <see cref="OperationKey"/> compares them (by what they bind to, not by how they are written). The overload does not
+        /// matter, and neither do the <c>message</c> and the <c>parameters</c> of its format: <c>IsNotNull(x)</c> and
+        /// <c>IsNotNull(x, "x is null")</c> check the same thing. A call with a dynamic argument has no overload, so it is compared by
+        /// its source tokens, message included.
+        /// </summary>
+        private static string AssertionKey(IOperation assertion, OperationKey keys)
+        {
+            if (!(assertion is IInvocationOperation invocation))
+            {
+                return "dynamic:" + keys.OfTokens(assertion.Syntax);
+            }
+
+            var key = new StringBuilder("assertion:");
+            keys.AppendSymbol(key, invocation.TargetMethod.ContainingType);
+            key.Append('.').Append(invocation.TargetMethod.Name);
+            foreach (var typeArgument in invocation.TargetMethod.TypeArguments)
+            {
+                key.Append('<');
+                keys.AppendSymbol(key, typeArgument);
+            }
+            foreach (var argument in invocation.Arguments.Where(a => a.Parameter != null && a.Parameter.Name != "message" && a.Parameter.Name != "parameters"))
+            {
+                key.Append(';').Append(argument.Parameter.Name).Append('=').Append(keys.Of(argument.Value));
+            }
+            return key.ToString();
+        }
+
+        /// <summary>
+        /// True for <c>Assert.Fail</c> and <c>Assert.Inconclusive</c>: they fail or skip the test whatever happens, so they check no
+        /// condition that could be checked twice.
+        /// </summary>
+        private static bool IsUnconditional(IOperation assertion)
+        {
+            var name = assertion is IDynamicInvocationOperation dynamic ? TestUtils.DynamicInvocationName(dynamic) : (assertion as IInvocationOperation)?.TargetMethod.Name;
+            return name == "Fail" || name == "Inconclusive";
         }
 
     }

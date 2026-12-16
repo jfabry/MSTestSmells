@@ -92,5 +92,54 @@ namespace TestSmells.Test.DuplicateAssert
                     .WithAdditionalLocation(At(16, 21, 16, 32))  // method name
                     .WithAdditionalLocation(At(21, 13, 21, 34))  // 1st assert
                     .WithAdditionalLocation(At(23, 13, 23, 34))); // 2nd assert
+
+        // Fail and Inconclusive are unconditional and check nothing, so repeating them is not a duplicated condition.
+        [TestMethod]
+        public Task FailAndInconclusiveAreNotDuplicates() =>
+            VerifyAsync(Smell, Source("FailAndInconclusive.cs"),
+                Diag(Smell, At(19, 13, 19, 34), "TestMethod1", "19, 20")
+                    .WithAdditionalLocation(At(12, 21, 12, 32))  // method name: TestMethod1
+                    .WithAdditionalLocation(At(19, 13, 19, 34))  // 1st assert: Assert.IsTrue(x == 1)
+                    .WithAdditionalLocation(At(20, 13, 20, 34))); // 2nd assert: Assert.IsTrue(x == 1)
+
+        // The message is not part of the condition: with or without one, it is the same assertion.
+        [TestMethod]
+        public Task MessageDifferenceIsStillADuplicate() =>
+            VerifyAsync(Smell, Source("MessageDifference.cs"),
+                Diag(Smell, At(15, 13, 15, 32), "TestMethod1", "15, 16")
+                    .WithAdditionalLocation(At(11, 21, 11, 32))
+                    .WithAdditionalLocation(At(15, 13, 15, 32))
+                    .WithAdditionalLocation(At(16, 13, 16, 56)),
+                Diag(Smell, At(17, 13, 17, 34), "TestMethod1", "17, 18")
+                    .WithAdditionalLocation(At(11, 21, 11, 32))
+                    .WithAdditionalLocation(At(17, 13, 17, 34))
+                    .WithAdditionalLocation(At(18, 13, 18, 49)));
+
+        // Assertions are compared by what their arguments bind to, not by their text: this.Foo() is Foo(), System.Math.Abs is Math.Abs.
+        [TestMethod]
+        public Task QualifierDifferenceIsStillADuplicate() =>
+            VerifyAsync(Smell, Source("QualifierDifference.cs"),
+                Diag(Smell, At(14, 13, 14, 38), "TestMethod1", "14, 15")
+                    .WithAdditionalLocation(At(11, 21, 11, 32))
+                    .WithAdditionalLocation(At(14, 13, 14, 38))
+                    .WithAdditionalLocation(At(15, 13, 15, 43)),
+                Diag(Smell, At(16, 13, 16, 44), "TestMethod1", "16, 17")
+                    .WithAdditionalLocation(At(11, 21, 11, 32))
+                    .WithAdditionalLocation(At(16, 13, 16, 44))
+                    .WithAdditionalLocation(At(17, 13, 17, 51)));
+
+        // The same text, but a different variable each time.
+        [TestMethod]
+        public Task LocalsWithTheSameNameAreNotTheSameCondition() =>
+            VerifyAsync(Smell, Source("SameNameDifferentLocals.cs"));
+
+        // The assertions inside two duplicate assertions are duplicates too, but that is the same finding: it is reported once.
+        [TestMethod]
+        public Task AssertionsInsideDuplicatesAreNotReportedAgain() =>
+            VerifyAsync(Smell, Source("NestedDuplicates.cs"),
+                Diag(Smell, At(13, 13, 13, 95), "TestMethod1", "13, 14")
+                    .WithAdditionalLocation(At(11, 21, 11, 32))
+                    .WithAdditionalLocation(At(13, 13, 13, 95))
+                    .WithAdditionalLocation(At(14, 13, 14, 95)));
     }
 }
