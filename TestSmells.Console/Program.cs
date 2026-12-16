@@ -170,7 +170,13 @@ namespace TestSmells.Console
                 {
                     try
                     {
-                        return severitiesProperty.Deserialize<Dictionary<string, string?>>() ?? new();
+                        // Smell IDs are matched without regard to case, like the keys of an .editorconfig
+                        var severities = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var (id, severity) in severitiesProperty.Deserialize<Dictionary<string, string?>>() ?? new())
+                        {
+                            severities[id] = severity;
+                        }
+                        return severities;
                     }
                     catch (Exception ex)
                     {
@@ -286,31 +292,6 @@ namespace TestSmells.Console
             };
             return ImmutableArray.Create(a);
         }
-        private static IEnumerable<INamedTypeSymbol> GetTestClassSymbols(INamespaceSymbol Namespace, INamedTypeSymbol testClassAttr)
-        {
-            var stack = new Stack<INamespaceSymbol>();
-            stack.Push(Namespace);
-
-            while (stack.Count > 0)
-            {
-                var @namespace = stack.Pop();
-
-                foreach (var member in @namespace.GetMembers())
-                {
-                    if (member is INamespaceSymbol memberAsNamespace)
-                    {
-                        stack.Push(memberAsNamespace);
-                    }
-                    else if (member is INamedTypeSymbol memberAsNamedTypeSymbol)
-                    {
-                        if (TestUtils.AttributeIsInSymbol(testClassAttr, memberAsNamedTypeSymbol))
-                        {
-                            yield return memberAsNamedTypeSymbol;
-                        }
-                    }
-                }
-            }
-        }
         private static string? GetOptionalEditorJson(ConsoleProgramOptions options)
         {
             if (options.Config is not null)
@@ -365,7 +346,7 @@ namespace TestSmells.Console
 
         private static DiagnosticSeverity? StringToSeverity(string? severityString)
         {
-            switch (severityString)
+            switch (severityString?.ToLowerInvariant())
             {
                 case "error":
                     return DiagnosticSeverity.Error;
@@ -384,17 +365,12 @@ namespace TestSmells.Console
 
         private static void CountTests(Compilation compilation, INamedTypeSymbol testClassAttr, INamedTypeSymbol testMethodAttr, out int testClassAmount, out int testMethodAmount, out ISymbol[] testMethodList)
         {
-            var testClasses = GetTestClassSymbols(compilation.SourceModule.GlobalNamespace, testClassAttr);
-            testClassAmount = testClasses.Count();
-            testMethodAmount = 0;
-            List<ISymbol> allTests = new();
-            foreach (var testClass in testClasses)
-            {
-                var testMethods = testClass.GetMembers().Where(t => TestUtils.AttributeIsInSymbol(testMethodAttr, t));
-                testMethodAmount += testMethods.Count();
-                allTests.AddRange(testMethods);
-            }
-            testMethodList = allTests.ToArray();
+            // The same definition of a test class and a test method as the analyzers use, nested classes and test methods in base
+            // classes included, so that the counts and the list agree with what is analyzed
+            var finder = new TestMethodFinder(compilation, testClassAttr, testMethodAttr);
+            testClassAmount = finder.GetTestClasses(compilation).Count();
+            testMethodList = finder.GetTestMethods(compilation).ToArray<ISymbol>();
+            testMethodAmount = testMethodList.Length;
         }
     }
 }

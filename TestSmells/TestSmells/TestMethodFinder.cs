@@ -1,6 +1,7 @@
 ﻿using Microsoft.CodeAnalysis;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace TestSmells
 {
@@ -34,7 +35,13 @@ namespace TestSmells
             baseTypesOfTestClasses = new Lazy<HashSet<INamedTypeSymbol>>(() =>
             {
                 var baseTypes = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
-                CollectBaseTypesOfTestClasses(compilation.Assembly.GlobalNamespace, baseTypes);
+                foreach (var type in GetTestClasses(compilation))
+                {
+                    for (var baseType = type.BaseType; baseType != null; baseType = baseType.BaseType)
+                    {
+                        baseTypes.Add(baseType.OriginalDefinition);
+                    }
+                }
                 return baseTypes;
             });
         }
@@ -55,25 +62,47 @@ namespace TestSmells
                 || baseTypesOfTestClasses.Value.Contains(type.OriginalDefinition);
         }
 
-        private void CollectBaseTypesOfTestClasses(INamespaceOrTypeSymbol container, HashSet<INamedTypeSymbol> baseTypes)
+        /// <summary>
+        /// The classes of the compilation's own source that have the [TestClass] attribute (or a subclass of it), nested classes
+        /// included. The command line tool uses it for its count of test classes.
+        /// </summary>
+        public IEnumerable<INamedTypeSymbol> GetTestClasses(Compilation compilation)
+        {
+            return GetSourceTypes(compilation.Assembly.GlobalNamespace).Where(type => TestUtils.AttributeIsInSymbol(testClassAttr, type));
+        }
+
+        /// <summary>
+        /// The test methods (see <see cref="IsTestMethod"/>) declared in the compilation's own source, nested classes included:
+        /// the ones the analyzers look at. The command line tool uses it for its count and its list of test methods, so that they
+        /// agree with what is analyzed.
+        /// </summary>
+        public IEnumerable<IMethodSymbol> GetTestMethods(Compilation compilation)
+        {
+            return GetSourceTypes(compilation.Assembly.GlobalNamespace)
+                .SelectMany(type => type.GetMembers().OfType<IMethodSymbol>())
+                .Where(IsTestMethod);
+        }
+
+        // Every type declared below the namespace or type, nested types included
+        private static IEnumerable<INamedTypeSymbol> GetSourceTypes(INamespaceOrTypeSymbol container)
         {
             foreach (var type in container.GetTypeMembers())
             {
-                if (TestUtils.AttributeIsInSymbol(testClassAttr, type))
+                yield return type;
+                foreach (var nested in GetSourceTypes(type))
                 {
-                    for (var baseType = type.BaseType; baseType != null; baseType = baseType.BaseType)
-                    {
-                        baseTypes.Add(baseType.OriginalDefinition);
-                    }
+                    yield return nested;
                 }
-                CollectBaseTypesOfTestClasses(type, baseTypes);
             }
 
             if (container is INamespaceSymbol ns)
             {
                 foreach (var child in ns.GetNamespaceMembers())
                 {
-                    CollectBaseTypesOfTestClasses(child, baseTypes);
+                    foreach (var type in GetSourceTypes(child))
+                    {
+                        yield return type;
+                    }
                 }
             }
         }

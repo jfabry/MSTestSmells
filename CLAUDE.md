@@ -24,7 +24,7 @@ add or change a smell, a fix or a CLI option.
 | `TestSmells/TestSmells` | netstandard2.0 | **Analyzers.** Roslyn **5.6.0** (+ `Microsoft.CodeAnalysis.Analyzers` 5.3.0, the minimum Roslyn 5.6 requires), `EnforceExtendedAnalyzerRules=true`. |
 | `TestSmells/TestSmells.CodeFixes` | netstandard2.0 | **Code fix providers.** References the analyzer project (uses each analyzer's `DiagnosticId`). `RootNamespace` is `TestSmells`. |
 | `TestSmells/TestSmells.Test` | net10.0 | MSTest 3.1.1 + `Microsoft.CodeAnalysis.CSharp.{Analyzer,CodeFix}.Testing` 1.1.4 (the `.MSTest` variants are deprecated). |
-| `TestSmells/TestSmells.TestCorpus` | net10.0 | The C# input files ("corpus") the analyzer tests use, one folder per smell. **Compiled, and it has the MSTest adapter, so Test Explorer / `dotnet test` find its 300 tests, which are not meant to pass** (131 fail, see Test architecture). |
+| `TestSmells/TestSmells.TestCorpus` | net10.0 | The C# input files ("corpus") the analyzer tests use, one folder per smell. **Compiled, and it has the MSTest adapter, so Test Explorer / `dotnet test` find its 303 tests, which are not meant to pass** (131 fail, see Test architecture). |
 | `TestSmells/TestSmells.TestFixesCorpus` | net10.0 | Same idea for what only the code fix tests use: the `...Fixed.cs` expected results and the inputs no analyzer test reads. **Not compiled** (they are listed as `None` items so they show up in Solution Explorer): an input and its `...Fixed.cs` share class names. |
 | `TestSmells/TestSmells.Package` | netstandard2.0 | Packs both DLLs into `analyzers/dotnet/cs` (`GeneratePackageOnBuild`, id `TestSmells`, v2.0.0). |
 | `TestSmells/TestSmells.Vsix` | net472 | VSIX wrapper, targets Visual Studio **18.12+** (amd64, `[18.12,19.0)`); built with Visual Studio's MSBuild, not `dotnet build` (see Build & test). |
@@ -67,10 +67,15 @@ add or change a smell, a fix or a CLI option.
   MSTest 3.1.1), **or abstract** (it can only be used through a subclass, so a shared base from another project is analyzed too). A concrete class with
   `[TestMethod]`s that nothing derives from is not analyzed (`EmptyTestNotTestClassNotReported`), because MSTest never runs it. The base-type set is built
   lazily, only when a `[TestMethod]` turns up in a class that is neither. A diagnostic for an inherited test is on the method in the base class.
+  `GetTestClasses`/`GetTestMethods` list the `[TestClass]` classes and the test methods of the compilation's own source, nested classes included; the CLI
+  counts and lists tests through them (`-l`, the "test classes"/"test methods" counts), so those agree with what is analyzed (`TestMethodFinderUnitTests`).
 - `SettingSingleton.cs` — global settings override used by the CLI's JSON config
   (`SetSettings(dict, hardOverride)`); `GetSettings(options, key)` falls back to `.editorconfig`
   (`AnalyzerConfigOptions`) unless `hardOverride` is set. Used by `MysteryGuest` (`IgnoredFiles`) and
-  `UnknownTest` (`CustomAssertions`). It is process-global mutable state — don't rely on it from the analyzers' tests.
+  `UnknownTest` (`CustomAssertions`). The JSON keys are compared without regard to case, like the keys of an
+  `.editorconfig` (`AnalyzerConfigOptions.KeyComparer`); a null dictionary means no settings. It is process-global state, replaced as a whole by
+  `SetSettings` and created by a static initializer (thread-safe) — don't rely on it from the analyzers' tests. `SettingSingletonUnitTests` is the one
+  test class that sets it, and each of its tests ends by putting back neutral settings (no values, no override).
 - `_Replace/` — **template** for a new smell (`ReplaceAnalyzer`, `Resources`; its body throws `NotImplementedException`). It is kept in the repo
   but **excluded from compilation** (`<Compile Remove>`/`<EmbeddedResource Remove>` in the csproj), so it isn't shipped. Copy it into
   `Compendium/<Smell>/` when adding a smell (it compiles once it lives outside `_Replace`); don't register it.
@@ -112,7 +117,8 @@ summary → CSV outputs. Projects that don't reference MSTest are reported as "P
 CSV rows are tab-separated (`DiagnosticCSVFormatter`, `Printer`). Options (`ConsoleProgramOptions.cs`):
 `-s/--solution` (required), `-o/--output`, `-m/--method_output`, `-l/--method_list_output`, `-c/--config`,
 `-i/--ignore_default_config` (ignore the project's `.editorconfig` settings: only the JSON config counts, defaults for the rest, also without `-c`).
-Config JSON: free-form keys feed `SettingSingleton`; a `"severity"` object maps smell ID → `error|warning|suggestion|silent`.
+Config JSON: free-form keys feed `SettingSingleton`; a `"severity"` object maps smell ID → `error|warning|suggestion|silent` (`hidden` is not accepted).
+Keys, smell IDs and severity values are all matched without regard to case.
 
 The console project uses Roslyn **5.12** (`Microsoft.CodeAnalysis`, `Workspaces.MSBuild` — keep these two on the same version), newer than the
 **5.6.0** the analyzers compile against — intentional: analyzers must keep targeting the oldest compiler they should load in. Current Visual Studio (18.12) ships
@@ -129,7 +135,8 @@ When bumping Roslyn in the console, expect to bump those two with it. Don't remo
 `$(SolutionDir)`), so the second profile works with `dotnet run --launch-profile "Analyze this solution"` only when invoked from the
 repo root; it relies on `workingDirectory` in Visual Studio (not tested here). In general, `dotnet run` with no arguments applies the first
 `Project` profile — pass `--no-launch-profile` or explicit args after `--` to avoid that.
-`CountTests` / `Program.TestSmellAnalyzers()` must be kept in step with the analyzers if a new standalone analyzer is added.
+`CountTests` counts through `TestMethodFinder`, so it follows the analyzers' definition of a test on its own; `Program.TestSmellAnalyzers()` must be kept in step
+with the analyzers if a new standalone analyzer is added.
 
 ## Build & test
 
@@ -169,8 +176,8 @@ added back explicitly.
 ```bash
 dotnet build TestSmells/TestSmells.Test/TestSmells.Test.csproj     # analyzers + code fixes + tests (verified: 0 errors)
 dotnet build TestSmells.Console/TestSmells.Console.csproj          # CLI (verified: 0 errors)
-dotnet build TestSmells/TestSmells.TestCorpus/TestSmells.TestCorpus.csproj   # checks that every corpus file compiles (verified: 0 warnings, 0 errors); its tests are not meant to pass (131 of 300 fail on purpose; the ones touching a hard-coded path are ignored, see Test architecture)
-dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj     # all 298 tests pass, ~30 s
+dotnet build TestSmells/TestSmells.TestCorpus/TestSmells.TestCorpus.csproj   # checks that every corpus file compiles (verified: 0 warnings, 0 errors); its tests are not meant to pass (131 of 303 fail on purpose; the ones touching a hard-coded path are ignored, see Test architecture)
+dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj     # all 307 tests pass, ~30 s
 dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj --filter "TestCategory!=KnownBug"   # leaves out the tests that document an unfixed bug (there are none at the moment, see Test architecture)
 dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj --filter "FullyQualifiedName~EagerTest"
 dotnet run --project TestSmells.Console -- -s <path\to\solution.sln> -o out.csv -m methods.csv
@@ -193,8 +200,8 @@ nuget.org source still applies).
   `MagicNumber/AreEqual/<TypeA><TypeB>[L].cs`).
 - **The corpus files are test input, not code.** `TestSmells.TestCorpus` does compile (`dotnet build TestSmells/TestSmells.TestCorpus/TestSmells.TestCorpus.csproj`, 0 warnings),
   so the compiler checks the files: it references `Microsoft.NET.Test.Sdk` 18.12.0, `MSTest.TestAdapter` and `MSTest.TestFramework` 3.1.1 (same versions as `TestSmells.Test`; 3.1.1 is
-  also what the tests compile the corpus against, keep them in step). **Its tests are not meant to pass**: running it finds 300 tests, of which 131 fail (assertions on
-  purpose-built content, objects compared by reference), 125 pass and 44 are ignored (5 `[Ignore]` and 2 `Assert.Inconclusive` that are the smell inputs, and all 37 `MysteryGuest` ones, see below). **Every corpus test that reads or writes a hard-coded path is marked `[Ignore("Smell input, not meant to run: it uses a hard-coded file path")]`**: all 37 `MysteryGuest` files use the hard-coded `C:\tmp\fake.log`, so running the corpus as a whole, or `dotnet test TestSmells.sln`, no longer touches the disk (before, those tests could create, truncate or overwrite the file where the folder exists and is writable). **A new corpus test that touches a hard-coded path must get the same `[Ignore]`** (a path hidden in a helper counts too); the analyzer tests only read these files as text, so the attribute does not change their expectations. `TestSmells.TestFixesCorpus` is not compiled and has no such path. Corpus methods marked `[TestMethod]` must be `public`, in a `public` class, returning `void` or `Task`: MSTest silently skips anything else at discovery (warnings `UTA001`/`UTA007`) and Visual Studio then lists it as not run. The 11 `async` MysteryGuest corpus methods used to be `async void` for that reason and never ran; they are now `async System.Threading.Tasks.Task` (fully qualified, so no `using` line shifts the expected spans) with an explicit `[Ignore]` so the skip is visible in the method and they stay off the disk. Four classes (`ObviousFail/isFalseTrue.cs`, `isTrueFalse.cs`, `MysteryGuest/editorconfig/ShouldIgnoreVar.cs`, `ShouldIgnoreArgument.cs`) used to be `internal`, which MSTest does not discover; they are `public` now, so they run too (all four fail here: two on their `Assert`, two because the hard-coded path does not exist). The `ObviousFail` ones have `...Fixed.cs` expected results that must keep the same `public` declaration. The compile warnings the corpus triggers on purpose (`CS0078`, `CS0219`, `CS0414`) are suppressed in its csproj. Every class in it has a **unique name: the folder
+  also what the tests compile the corpus against, keep them in step). **Its tests are not meant to pass**: running it finds 303 tests, of which 131 fail (assertions on
+  purpose-built content, objects compared by reference), 128 pass and 44 are ignored (5 `[Ignore]` and 2 `Assert.Inconclusive` that are the smell inputs, and all 37 `MysteryGuest` ones, see below). **Every corpus test that reads or writes a hard-coded path is marked `[Ignore("Smell input, not meant to run: it uses a hard-coded file path")]`**: all 37 `MysteryGuest` files use the hard-coded `C:\tmp\fake.log`, so running the corpus as a whole, or `dotnet test TestSmells.sln`, no longer touches the disk (before, those tests could create, truncate or overwrite the file where the folder exists and is writable). **A new corpus test that touches a hard-coded path must get the same `[Ignore]`** (a path hidden in a helper counts too); the analyzer tests only read these files as text, so the attribute does not change their expectations. `TestSmells.TestFixesCorpus` is not compiled and has no such path. Corpus methods marked `[TestMethod]` must be `public`, in a `public` class, returning `void` or `Task`: MSTest silently skips anything else at discovery (warnings `UTA001`/`UTA007`) and Visual Studio then lists it as not run. The 11 `async` MysteryGuest corpus methods used to be `async void` for that reason and never ran; they are now `async System.Threading.Tasks.Task` (fully qualified, so no `using` line shifts the expected spans) with an explicit `[Ignore]` so the skip is visible in the method and they stay off the disk. Four classes (`ObviousFail/isFalseTrue.cs`, `isTrueFalse.cs`, `MysteryGuest/editorconfig/ShouldIgnoreVar.cs`, `ShouldIgnoreArgument.cs`) used to be `internal`, which MSTest does not discover; they are `public` now, so they run too (all four fail here: two on their `Assert`, two because the hard-coded path does not exist). The `ObviousFail` ones have `...Fixed.cs` expected results that must keep the same `public` declaration. The compile warnings the corpus triggers on purpose (`CS0078`, `CS0219`, `CS0414`) are suppressed in its csproj. Every class in it has a **unique name: the folder
   path and the file name joined with `_`** (`MagicNumber/AreEqual/ObjObj.cs` defines `Corpus.MagicNumber_AreEqual_ObjObj`; helper classes get `_<Helper>`, e.g. `..._ObjObj_Car`;
   namespaces were left as they were); **keep new classes unique, or the project stops compiling** (a duplicate gives `CS0101`). `TestSmells.TestFixesCorpus` is not compiled
   (`EnableDefaultCompileItems=false`, the `.cs` files are `None` items so they show up in Solution Explorer). The console tool analyzes `TestCorpus` too when run on this
@@ -220,7 +227,8 @@ nuget.org source still applies).
   text*: an argument the message template does not use is not checked (MysteryGuest passes the read method's name as an unused `{1}`, which the tests leave out).
   Line/column spans in expectations are tied to corpus file layout — editing a corpus file shifts them.
 - `EmptyProgramUnitTests` is the one "empty program" smoke test for all smells (they share one analyzer; it runs without an MSTest reference, so it only
-  exercises the early exit).
+  exercises the early exit). `TestMethodFinderUnitTests` and `SettingSingletonUnitTests` are not about one smell, so they sit at the root of the project (a
+  folder `TestMethodFinder` would make a namespace that hides the type); the former reads its input from a `TestCorpus/TestMethodFinder` folder, which is not a smell.
 - The matrix classes (`MagicNumberAreEqual/AreNotEqualUnitTests`, `AssertionRouletteAssert/CollectionAssert/StringAssertUnitTest`) are written in the same
   style: one `VerifyAsync(...)` per case over a corpus file, with a `Source(...)` helper that adds the corpus sub-folder (`AreEqual`, `Assert/<Method>`, ...).
   A failing expectation throws `InvalidOperationException`, which MSTest reports as a failed test.

@@ -75,9 +75,10 @@ The JSON configuration file expected syntax is as follows (all fields are option
     "dotnet_diagnostic.UnknownTest.CustomAssertions": "methodname1, methodname2, etc",
     "severity":
     {
-        "UnknownTest": "hidden",
+        "UnknownTest": "silent",
         "MysteryGuest": "error",
         ...
     }
 }
 ```
+The setting names are the `.editorconfig` ones. The `severity` values are `error`, `warning`, `suggestion` and `silent` (the smell is then counted as hidden). As in an `.editorconfig`, the setting names, the smell names and the severity values are not case sensitive.
