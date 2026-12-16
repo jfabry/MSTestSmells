@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.AssertionRoulette {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Tests with more than one assertion should have each assertion with a message parameter..
+        ///   Looks up a localized string similar to Tests with more than one assertion should give each assertion a message. An empty or null message counts as no message..
         /// </summary>
         internal static string AnalyzerDescription {
             get {
@@ -70,7 +70,7 @@ namespace TestSmells.Compendium.AssertionRoulette {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to &apos;{0}&apos; has no message parameter.
+        ///   Looks up a localized string similar to &apos;{0}&apos; is called without a message.
         /// </summary>
         internal static string AnalyzerMessageFormat {
             get {
@@ -79,7 +79,7 @@ namespace TestSmells.Compendium.AssertionRoulette {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Àssertion Roulette.
+        ///   Looks up a localized string similar to Assertion Roulette.
         /// </summary>
         internal static string AnalyzerTitle {
             get {

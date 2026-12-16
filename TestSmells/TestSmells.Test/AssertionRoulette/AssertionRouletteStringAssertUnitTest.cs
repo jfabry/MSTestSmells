@@ -60,5 +60,18 @@ namespace TestSmells.Test.AssertionRoulette
             VerifyAsync(Smell, Source("StartsWith", "NoMessageBoth.cs"),
                 Diag(Smell, At(13, 13, 13, 42), "StartsWith"),
                 Diag(Smell, At(17, 13, 17, 42), "StartsWith"));
+
+        // Contains, StartsWith and EndsWith also have overloads with a StringComparison, and there the message comes before it:
+        // (value, substring, message, comparisonType[, parameters]). The message is not the last parameter, nor followed only by "parameters".
+        [TestMethod]
+        public Task MessageBeforeComparisonTypeIsAMessage() =>
+            VerifyAsync(Smell, Source("ComparisonType", "MessageBeforeComparisonType.cs"));
+
+        [TestMethod]
+        public Task ComparisonTypeWithoutMessage() =>
+            VerifyAsync(Smell, Source("ComparisonType", "NoMessageWithComparisonType.cs"),
+                Diag(Smell, At(15, 13, 15, 66), "Contains"),
+                Diag(Smell, At(16, 13, 16, 68), "StartsWith"),
+                Diag(Smell, At(17, 13, 17, 66), "EndsWith"));
     }
 }

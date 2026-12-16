@@ -5,6 +5,7 @@ using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 using System.Collections.Immutable;
 using System.Composition;
 using System.Linq;
@@ -181,20 +182,75 @@ namespace TestSmells.AssertionRoulette
             }
         }
 
+        /// <summary>
+        /// Gives the assertion the message "message": fills it in when the call has an empty one, otherwise adds the argument where
+        /// the overload with a message has it (before the StringComparison for the StringAssert overloads that have one), by name
+        /// when the call uses named arguments.
+        /// </summary>
         private async Task<Document> AddMessageParameterAsync(Document document, InvocationExpressionSyntax invocation, CancellationToken cancellationToken)
         {
-            var message = Argument(
-                    LiteralExpression(
-                                SyntaxKind.StringLiteralExpression,
-                                Literal("message"))).WithAdditionalAnnotations(new SyntaxAnnotation("MessageArgument"));
-
-            InvocationExpressionSyntax newInvocation = invocation.WithArgumentList(invocation.ArgumentList.AddArguments(message));
-
             var root = await document.GetSyntaxRootAsync(cancellationToken);
-            var newDocument = document.WithSyntaxRoot(root.ReplaceNode(invocation, newInvocation));
+            var semanticModel = await document.GetSemanticModelAsync(cancellationToken);
+            var operation = semanticModel?.GetOperation(invocation, cancellationToken) as IInvocationOperation;
 
-            return newDocument;
+            // The annotation marks the text that SelectText selects in the editor
+            var message = LiteralExpression(
+                                SyntaxKind.StringLiteralExpression,
+                                Literal("message")).WithAdditionalAnnotations(new SyntaxAnnotation("MessageArgument"));
 
+            var arguments = invocation.ArgumentList.Arguments;
+            ArgumentSyntax emptyMessage = FindMessageArgument(operation, arguments);
+
+            InvocationExpressionSyntax newInvocation;
+            if (emptyMessage != null)
+            {
+                // The analyzer reports an empty message as no message: a second one would not compile
+                newInvocation = invocation.ReplaceNode(emptyMessage, emptyMessage.WithExpression(message.WithTriviaFrom(emptyMessage.Expression)));
+            }
+            else
+            {
+                // A positional argument after named ones that are out of order is an error, a named one never is
+                bool named = arguments.Any(argument => argument.NameColon != null);
+                var newArgument = named ? Argument(NameColon("message"), default(SyntaxToken), message) : Argument(message);
+                int index = named ? arguments.Count : MessageIndex(operation, arguments.Count);
+                newInvocation = invocation.WithArgumentList(invocation.ArgumentList.WithArguments(arguments.Insert(index, newArgument)));
+            }
+
+            return document.WithSyntaxRoot(root.ReplaceNode(invocation, newInvocation));
+        }
+
+        /// <summary>The argument the call passes as "message", or null if it passes none.</summary>
+        private static ArgumentSyntax FindMessageArgument(IInvocationOperation operation, SeparatedSyntaxList<ArgumentSyntax> arguments)
+        {
+            var messageArgument = operation?.Arguments.FirstOrDefault(argument => argument.Parameter?.Name == "message" && argument.ArgumentKind == ArgumentKind.Explicit);
+            var syntax = messageArgument?.Syntax.FirstAncestorOrSelf<ArgumentSyntax>();
+            return syntax != null && arguments.Contains(syntax) ? syntax : null;
+        }
+
+        /// <summary>
+        /// Where the message goes in the call: the position of the "message" parameter in the overload that is the called one plus a
+        /// message, or the end if there is no such overload. In nearly all of them it is the end; only the StringAssert overloads that
+        /// end with a StringComparison have it before that.
+        /// </summary>
+        private static int MessageIndex(IInvocationOperation operation, int argumentCount)
+        {
+            if (operation == null) { return argumentCount; }
+
+            var called = operation.TargetMethod.OriginalDefinition;
+            foreach (var overload in called.ContainingType.GetMembers(called.Name).OfType<IMethodSymbol>())
+            {
+                int messageIndex = overload.Parameters.Select(parameter => parameter.Name).ToList().IndexOf("message");
+                if (messageIndex < 0 || overload.TypeParameters.Length != called.TypeParameters.Length) { continue; }
+
+                // Same parameters as the called one, leaving out the message and the "params" that may follow it
+                var others = overload.Parameters.Where((parameter, i) => i != messageIndex && !(parameter.IsParams && parameter.Name == "parameters")).ToList();
+                if (others.Count == called.Parameters.Length
+                    && others.Select(parameter => parameter.Type.ToDisplayString()).SequenceEqual(called.Parameters.Select(parameter => parameter.Type.ToDisplayString())))
+                {
+                    return Math.Min(messageIndex, argumentCount);
+                }
+            }
+            return argumentCount;
         }
     }
 }

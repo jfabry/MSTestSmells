@@ -205,5 +205,29 @@ namespace TestSmells.Test.AssertionRoulette
         public Task DynamicAssertionCountsButIsNotReported() =>
             VerifyAsync(Smell, Source("EdgeCases", "DynamicAssertion.cs"),
                 Diag(Smell, At(15, 13, 15, 34), "AreEqual"));
+
+        // A message that is a constant empty or null string, or only white space, explains nothing: it counts as no message.
+        [TestMethod]
+        public Task EmptyMessagesAreNoMessage() =>
+            VerifyAsync(Smell, Source("EmptyMessage", "EmptyMessages.cs"),
+                Diag(Smell, At(15, 13, 15, 33), "IsTrue"),
+                Diag(Smell, At(16, 13, 16, 35), "IsTrue"),
+                Diag(Smell, At(17, 13, 17, 43), "IsTrue"),
+                Diag(Smell, At(18, 13, 18, 35), "IsTrue"),
+                Diag(Smell, At(19, 13, 19, 37), "IsTrue"),
+                Diag(Smell, At(20, 13, 20, 36), "IsTrue"),
+                Diag(Smell, At(21, 13, 21, 53), "IsTrue"));
+
+        // Anything that is not such a constant counts as a message, also when its value is only known at run time.
+        [TestMethod]
+        public Task OtherMessagesAreMessages() =>
+            VerifyAsync(Smell, Source("EmptyMessage", "RealMessages.cs"));
+
+        [TestMethod]
+        public Task NamedArgumentsWithoutMessage() =>
+            VerifyAsync(Smell, Source("NamedArguments", "NoMessageNamed.cs"),
+                Diag(Smell, At(15, 13, 15, 52), "AreEqual"),
+                Diag(Smell, At(16, 13, 16, 100), "Contains"),
+                Diag(Smell, At(17, 13, 17, 56), "IsTrue"));
     }
 }

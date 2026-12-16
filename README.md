@@ -16,7 +16,7 @@ The analyzers target the MSTest 3.x assertion API (`Microsoft.VisualStudio.TestT
 ## Detected Smells:
 | Test smell      | Description                                                                               |
 |------------------------|------------------------------------------------------------------------------------|
-| Assertion Roulette     | The test has multiple asserts without descriptions.                                |
+| Assertion Roulette     | The test has more than one assert, and some of them have no message (or an empty one). |
 | Conditional Test Logic | The test has control statements, or its result depends on a control statement.     |
 | Duplicate Assert       | The test checks for the same condition multiple times within the same test method. |
 | Eager Test             | The test has multiple assertions, and they check the results of more than one method. |
@@ -34,7 +34,7 @@ The analyzers target the MSTest 3.x assertion API (`Microsoft.VisualStudio.TestT
 ## Fixed Smells
 | Test smell      | Description                                                                               |
 |------------------------|------------------------------------------------------------------------------------|
-| Assertion Roulette     | Add message argument.                                |
+| Assertion Roulette     | Add message argument (fills in an empty one).        |
 | Eager Test             | Extract the test into multiple tests.   |
 | Empty Test             | Add NotImplementedException.                                        |
 | Ignored Test           | Remove \[Ignore\] attribute.                                               |

@@ -36,9 +36,9 @@ namespace TestSmells.Compendium.AssertionRoulette
         }
 
         /// <summary>
-        /// Runs at the end of the test method: if it has more than one assertion, reports every assertion without a message. An
-        /// assertion with a dynamic argument counts towards the number of assertions, but is never reported: its overload is only
-        /// known at run time, so there is no telling whether it takes a message.
+        /// Runs at the end of the test method: if it has more than one assertion, reports every assertion without a message (see
+        /// <see cref="HasMessage"/>). An assertion with a dynamic argument counts towards the number of assertions, but is never
+        /// reported: its overload is only known at run time, so there is no telling whether it takes a message.
         /// </summary>
         internal static Action<SymbolAnalysisContext> AnalyzeAssertions(ConcurrentBag<IOperation> assertionInvocations)
 
@@ -47,7 +47,7 @@ namespace TestSmells.Compendium.AssertionRoulette
             {
                 if (assertionInvocations.Count() <= 1) { return; }
 
-                var smellyAssertions = assertionInvocations.OfType<IInvocationOperation>().Where(invocation => !IsMessageAssertion(invocation.TargetMethod));
+                var smellyAssertions = assertionInvocations.OfType<IInvocationOperation>().Where(invocation => !HasMessage(invocation));
 
                 foreach (var assert in smellyAssertions)
                 {
@@ -64,28 +64,38 @@ namespace TestSmells.Compendium.AssertionRoulette
 
 
         /// <summary>
-        /// True if the assertion overload takes a message: a parameter named "message", either last or followed only by
-        /// "parameters".
+        /// True if the call gives the assertion a message: it passes the parameter named "message" (wherever that is in the
+        /// overload: the <c>StringAssert</c> overloads with a <c>StringComparison</c> have it before that), and the message is not
+        /// empty (see <see cref="IsEmptyMessage"/>).
         /// </summary>
-        private static bool IsMessageAssertion(IMethodSymbol method)
+        internal static bool HasMessage(IInvocationOperation invocation)
         {
-            var args = method.OriginalDefinition.Parameters;
-            if (args.Length == 0) { return false; }
-            else if (args.Length == 1)
+            foreach (var argument in invocation.Arguments)
             {
-                var lastArg = args[0];
-                var lastArgName = lastArg.Name;
-                return lastArgName == "message";
+                if (argument.Parameter?.Name != "message") { continue; }
+
+                // An optional message that the call leaves out is filled in by the compiler: it is not a message
+                return argument.ArgumentKind == ArgumentKind.Explicit && !IsEmptyMessage(argument.Value);
             }
-            else
+            return false;
+        }
+
+        /// <summary>
+        /// True if the message is a constant that says nothing: null, empty or only white space (<c>string.Empty</c> is not a constant,
+        /// so it is recognized by name). A message that is only known at run time counts as a real one.
+        /// </summary>
+        private static bool IsEmptyMessage(IOperation message)
+        {
+            if (message.ConstantValue.HasValue)
             {
-                var lastArg = args[args.Length - 1];
-                var lastArgName = lastArg.Name;
-                var scndLastArg = args[args.Length - 2];
-                var scndLastArgName = scndLastArg.Name;
-                return lastArgName == "message" || scndLastArgName == "message" && lastArgName == "parameters";
+                return message.ConstantValue.Value is null || message.ConstantValue.Value is string text && string.IsNullOrWhiteSpace(text);
             }
 
+            while (message is IConversionOperation conversion) { message = conversion.Operand; }
+            return message is IFieldReferenceOperation field
+                && field.Field.IsStatic
+                && field.Field.Name == nameof(string.Empty)
+                && field.Field.ContainingType.SpecialType == SpecialType.System_String;
         }
 
     }

@@ -118,15 +118,15 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="AnalyzerDescription" xml:space="preserve">
-    <value>Tests with more than one assertion should have each assertion with a message parameter.</value>
+    <value>Tests with more than one assertion should give each assertion a message. An empty or null message counts as no message.</value>
     <comment>An optional longer localizable description of the diagnostic.</comment>
   </data>
   <data name="AnalyzerMessageFormat" xml:space="preserve">
-    <value>'{0}' has no message parameter</value>
+    <value>'{0}' is called without a message</value>
     <comment>The format-able message the diagnostic displays.</comment>
   </data>
   <data name="AnalyzerTitle" xml:space="preserve">
-    <value>Àssertion Roulette</value>
+    <value>Assertion Roulette</value>
     <comment>The title of the diagnostic.</comment>
   </data>
 </root>
