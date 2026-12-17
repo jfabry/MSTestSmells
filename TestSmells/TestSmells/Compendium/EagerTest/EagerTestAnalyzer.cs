@@ -21,41 +21,100 @@ namespace TestSmells.Compendium.EagerTest
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(DiagnosticId, Title, MessageFormat, Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, description: Description);
 
 
+        // The parameters that hold what an assertion checks. "action" is the call that Assert.ThrowsException expects to throw.
         private static readonly string[] ParamNames =
         {
             "actual",
             "value",
             "condition",
             "collection",
+            "action",
         };
 
 
+        /// <summary>
+        /// Where the locals of a test method get their value: the assignments (simple and compound), the variable declarators
+        /// with an initializer, the deconstructions, and the calls that pass the local as an out or ref argument. Each entry is
+        /// the operation to look at to see what the value comes from, and where the assignment starts in the source.
+        /// </summary>
+        private sealed class LocalValues
+        {
+            private readonly Dictionary<ILocalSymbol, List<(int Start, IOperation Value)>> values =
+                new Dictionary<ILocalSymbol, List<(int Start, IOperation Value)>>(SymbolEqualityComparer.Default);
+
+            public void Add(ILocalSymbol local, int start, IOperation value)
+            {
+                if (!values.TryGetValue(local, out var list))
+                {
+                    list = new List<(int Start, IOperation Value)>();
+                    values.Add(local, list);
+                }
+                list.Add((start, value));
+            }
+
+            /// <summary>The values the local got in assignments that start before the given position.</summary>
+            public IEnumerable<IOperation> ValuesBefore(ILocalSymbol local, int position)
+            {
+                if (!values.TryGetValue(local, out var list)) { yield break; }
+                foreach (var (start, value) in list)
+                {
+                    if (start < position) { yield return value; }
+                }
+            }
+        }
 
         /// <summary>
-        /// Walks the test body once and returns its assignments (simple assignments and variable declarators) and its
-        /// invocations of the relevant assertion methods.
+        /// Walks the test body once and returns where its locals get their values and its invocations of the relevant assertion
+        /// methods.
         /// </summary>
-        private static (IOperation[], IInvocationOperation[]) GetAssertionsAndAssignments(IBlockOperation blockOperation, HashSet<IMethodSymbol> relevantAssertions)
+        private static (LocalValues, IInvocationOperation[]) Scan(IBlockOperation blockOperation, HashSet<IMethodSymbol> relevantAssertions)
         {
-            var assignments = new List<IOperation>();
+            var locals = new LocalValues();
             var assertions = new List<IInvocationOperation>();
             foreach (var operation in blockOperation.Descendants())
             {
-                if (operation.Kind == OperationKind.SimpleAssignment || operation.Kind == OperationKind.VariableDeclarator)
+                switch (operation)
                 {
-                    assignments.Add(operation);
-                    continue;
-                }
+                    case ISimpleAssignmentOperation assignment when assignment.Target is ILocalReferenceOperation assigned:
+                        locals.Add(assigned.Local, assignment.Syntax.SpanStart, assignment.Value);
+                        break;
 
-                if (operation.Kind != OperationKind.Invocation) { continue; }
-                var invocationOperation = (IInvocationOperation)operation;
-                if (TestUtils.MethodIsInList(invocationOperation.TargetMethod, relevantAssertions))
-                {
-                    assertions.Add(invocationOperation);
-                }
+                    // x += v is also x + v: the operation itself is kept, so that the earlier value of x is followed too.
+                    case ICompoundAssignmentOperation compound when compound.Target is ILocalReferenceOperation accumulated:
+                        locals.Add(accumulated.Local, compound.Syntax.SpanStart, compound);
+                        break;
 
+                    case IVariableDeclaratorOperation declarator when declarator.Initializer != null:
+                        locals.Add(declarator.Symbol, declarator.Syntax.SpanStart, declarator.Initializer.Value);
+                        break;
+
+                    // var (a, b) = c.Pair(); every local on the left gets the value on the right.
+                    case IDeconstructionAssignmentOperation deconstruction:
+                        foreach (var deconstructed in deconstruction.Target.DescendantsAndSelf().OfType<ILocalReferenceOperation>())
+                        {
+                            locals.Add(deconstructed.Local, deconstruction.Syntax.SpanStart, deconstruction.Value);
+                        }
+                        break;
+
+                    case IInvocationOperation invocation:
+                        if (TestUtils.MethodIsInList(invocation.TargetMethod, relevantAssertions))
+                        {
+                            assertions.Add(invocation);
+                        }
+                        // c.TryGet(out var n): the call sets n.
+                        foreach (var argument in invocation.Arguments)
+                        {
+                            var refKind = argument.Parameter?.RefKind;
+                            if (refKind != RefKind.Out && refKind != RefKind.Ref) { continue; }
+                            foreach (var passed in argument.Value.DescendantsAndSelf().OfType<ILocalReferenceOperation>())
+                            {
+                                locals.Add(passed.Local, invocation.Syntax.SpanStart, invocation);
+                            }
+                        }
+                        break;
+                }
             }
-            return (assignments.ToArray(), assertions.ToArray());
+            return (locals, assertions.ToArray());
         }
 
         /// <summary>
@@ -74,129 +133,109 @@ namespace TestSmells.Compendium.EagerTest
         }
 
         /// <summary>
-        /// Returns the action that looks for a test that exercises more than one method (Eager Test); it ignores tests with at
-        /// most one assertion. For each assertion it takes the value argument (actual, value, condition or collection) and
-        /// collects the methods invoked in it, directly or through the local variable it refers to (via that local's assignments).
-        /// Methods are dropped when they are declared in System or a namespace below it (System.IO, System.Linq, ...), whichever
-        /// assembly defines them (so Enumerable, Console, Regex and List&lt;T&gt; are dropped too). The implicit Add calls of a
-        /// collection initializer are not counted. If more than one distinct method remains, it reports at the test method, with
-        /// the test method and then the assertions as additional locations. Methods are compared by their original definition, so
-        /// two instantiations of one generic method count as one.
+        /// Returns the action that looks for a test that exercises more than one method (Eager Test). For each assertion it takes
+        /// the argument that holds what is checked (actual, value, condition, collection, or the action of ThrowsException) and
+        /// collects the methods under test in it, directly or through the locals it refers to (see <see cref="CollectMethodsUnderTest"/>).
+        /// Only an assertion that has such an argument counts: Fail and Inconclusive check nothing, so a test with at most one other
+        /// assertion is not looked at. Methods are compared by their containing type and name, so the overloads of a method, and the
+        /// instantiations of a generic one, count as one. If more than one remains, it reports at the test method, with the test method
+        /// and then all the assertions as additional locations.
         /// </summary>
         internal static Action<OperationBlockAnalysisContext> AnalyzeMethodBody(HashSet<IMethodSymbol> relevantAssertions)
         {
             return (context) =>
             {
-
-
                 var blockOperation = TestUtils.GetBlockOperation(context);
                 if (blockOperation is null) { return; }
-                (var assignments, var assertions) = GetAssertionsAndAssignments(blockOperation, relevantAssertions);
+                (var locals, var assertions) = Scan(blockOperation, relevantAssertions);
 
-                if (assertions.Count() <= 1) { return; }
+                if (assertions.Count(a => GetAssertionValueArgument(a) != null) <= 1) { return; }
 
-
-                var calledMethods = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
-                var invocations = new List<IInvocationOperation>();
-
+                var methods = new List<IMethodSymbol>();
+                var visited = new HashSet<IOperation>();
                 foreach (var assert in assertions)
                 {
                     var argValue = GetAssertionValueArgument(assert);
                     if (argValue is null) { continue; }
-                    foreach (var operation in argValue.DescendantsAndSelf())
-                    {
-                        // If the value argument is an invocation, it gets added imediately
-                        CheckAndAddInvocation(operation, ref calledMethods, ref invocations);
-
-                        // If it's a reference to a value, we check which invocations are involved in that value
-                        if (operation.Kind == OperationKind.LocalReference)
-                        {
-                            //throw new Exception("TestException");
-                            var referenceArg = (ILocalReferenceOperation)operation;
-                            foreach (IOperation assignment in assignments)
-                            {
-                                //We check each assignment to see if they are related to the value argument
-                                CheckAndAddFromAssignment(assignment, referenceArg, ref calledMethods, ref invocations);
-                            }
-                        }
-                    }
-                                       
+                    CollectMethodsUnderTest(argValue, locals, visited, methods);
                 }
 
-                calledMethods.RemoveWhere(IsSystemMethod);
+                var methodNames = DistinctMethodNames(methods);
 
-                if (calledMethods.Count > 1)
+                if (methodNames.Count > 1)
                 {
-                    var firstLocation = assertions.First().Syntax.GetLocation();
                     var testLocation = context.OwningSymbol.Locations.First();
 
                     var secondaryLocations = new List<Location>(from o in assertions select o.Syntax.GetLocation());
                     secondaryLocations.Insert(0, testLocation);
 
-                    var methodNames = string.Join(", ", calledMethods.Select(m => m.Name));
-
-
-                    var diagnostic = Diagnostic.Create(Rule, testLocation, secondaryLocations, properties: TestUtils.MethodNameProperty(context), context.OwningSymbol.Name, methodNames);
+                    var diagnostic = Diagnostic.Create(Rule, testLocation, secondaryLocations, properties: TestUtils.MethodNameProperty(context), context.OwningSymbol.Name, string.Join(", ", methodNames));
                     context.ReportDiagnostic(diagnostic);
                 }
             };
-
-
-        }
-
-
-        /// <summary>
-        /// If the operation is an invocation, records it and its target method. The Add call that a collection initializer makes
-        /// for each element is not a call written by the test, so it is skipped (the calls in the elements are still visited).
-        /// </summary>
-        private static void CheckAndAddInvocation(IOperation op, ref HashSet<ISymbol> calledMethods, ref List<IInvocationOperation> invocations)
-        {
-            if (op.Kind == OperationKind.Invocation)
-            {
-                var invocation = (IInvocationOperation)op;
-                if (invocation.Parent is IObjectOrCollectionInitializerOperation) { return; }
-                calledMethods.Add(invocation.TargetMethod.OriginalDefinition);
-                invocations.Add(invocation);
-            }
         }
 
         /// <summary>
-        /// If the assignment or variable declarator sets the local that the assertion argument refers to, records every
-        /// invocation in the assigned value or initializer.
+        /// The names of the methods, in the order they were found, once per containing type and name: the overloads of a method
+        /// are one method, and so are the instantiations of a generic one.
         /// </summary>
-        private static void CheckAndAddFromAssignment(IOperation operation, ILocalReferenceOperation referenceArg, ref HashSet<ISymbol> calledMethods, ref List<IInvocationOperation> invocations)
+        private static List<string> DistinctMethodNames(List<IMethodSymbol> methods)
         {
-            if (operation.Kind == OperationKind.SimpleAssignment)
+            var seen = new HashSet<string>();
+            var names = new List<string>();
+            foreach (var method in methods)
             {
-                var assign = (ISimpleAssignmentOperation)operation;
-                ILocalReferenceOperation target;
-                if (assign.Target.Kind == OperationKind.LocalReference)
-                {
-                    target = (ILocalReferenceOperation)assign.Target;
-                }
-                else return;
-
-
-                if (TestUtils.SymbolEquals(target.Local, referenceArg.Local))
-                {
-                    foreach (var op in assign.Value.DescendantsAndSelf())
-                    {
-                        CheckAndAddInvocation(op, ref calledMethods, ref invocations);
-                    }
-                }
+                var key = (method.ContainingType?.OriginalDefinition.ToDisplayString() ?? "") + "." + method.Name;
+                if (seen.Add(key)) { names.Add(method.Name); }
             }
-            if (operation.Kind == OperationKind.VariableDeclarator)
-            {
-                var declaration = (IVariableDeclaratorOperation)operation;
-                if (declaration.Initializer is null) return;
+            return names;
+        }
 
-                if (TestUtils.SymbolEquals(declaration.Symbol, referenceArg.Local))
-                {
-                    foreach (var op in declaration.Initializer.Value.DescendantsAndSelf())
+        /// <summary>
+        /// A call is a method under test unless it is a System method (System.IO, System.Linq, ... whichever assembly defines it) or
+        /// the Add call that a collection initializer makes for each element, which is not a call written by the test.
+        /// </summary>
+        private static bool IsMethodUnderTest(IInvocationOperation invocation)
+        {
+            return !(invocation.Parent is IObjectOrCollectionInitializerOperation) && !IsSystemMethod(invocation.TargetMethod);
+        }
+
+        /// <summary>
+        /// Adds the methods under test that the operation, the value an assertion checks, comes from. A method under test is the
+        /// outermost call that produces the value: what it is called on and its arguments only prepare it, so in
+        /// <c>c.Build().IsValid()</c> and in <c>c.Add(Make(2), 3)</c> the methods are IsValid and Add. A System method, and the
+        /// Add of a collection initializer, are looked through instead: the calls in them count (the lambda of
+        /// <c>items.All(i => c.Check(i))</c>, the start of <c>c.Run().ToString()</c>). A method group (as in
+        /// <c>Assert.ThrowsException&lt;E&gt;(c.Run)</c>) is the method it names. A local is replaced by the values assigned to
+        /// it before this place (the same for the locals in those values, and so on), each assignment looked at once; the
+        /// declarations of a lambda body are not looked at, only what refers to them.
+        /// </summary>
+        private static void CollectMethodsUnderTest(IOperation operation, LocalValues locals, HashSet<IOperation> visited, List<IMethodSymbol> methods)
+        {
+            switch (operation)
+            {
+                case IInvocationOperation invocation when IsMethodUnderTest(invocation):
+                    methods.Add(invocation.TargetMethod);
+                    return;
+
+                case IMethodReferenceOperation reference:
+                    if (!IsSystemMethod(reference.Method)) { methods.Add(reference.Method); }
+                    return;
+
+                case ILocalReferenceOperation local:
+                    foreach (var value in locals.ValuesBefore(local.Local, local.Syntax.SpanStart))
                     {
-                        CheckAndAddInvocation(op, ref calledMethods, ref invocations);
+                        if (visited.Add(value)) { CollectMethodsUnderTest(value, locals, visited, methods); }
                     }
-                }
+                    return;
+
+                case IVariableDeclarationGroupOperation _:
+                    return;
+            }
+
+            foreach (var child in operation.ChildOperations)
+            {
+                CollectMethodsUnderTest(child, locals, visited, methods);
             }
         }
 

@@ -71,5 +71,116 @@ namespace TestSmells.Test.EagerTest
         [TestMethod]
         public Task InstantiationsOfOneGenericMethodAreOneMethod() =>
             VerifyAsync(Smell, Source("GenericInstantiations.cs"));
+
+        // Only the outermost call is the method under test: in c.Build().IsValid() the call Build() just makes the object that
+        // IsValid() is called on, so a test that checks IsValid() twice checks one method.
+        [TestMethod]
+        public Task ChainIsOneMethod() =>
+            VerifyAsync(Smell, Source("Chain.cs"));
+
+        // Likewise a call that is an argument of another one (Make(2) in c.Add(Make(2), 3)) only prepares it.
+        [TestMethod]
+        public Task CallInAnArgumentIsNotAMethodUnderTest() =>
+            VerifyAsync(Smell, Source("CallInArgument.cs"));
+
+        // With two different outermost calls the smell is real, and the message names those two, not Build or Make.
+        [TestMethod]
+        public Task OnlyTheOutermostCallsAreNamed() =>
+            VerifyAsync(Smell, Source("OutermostCallsOnly.cs"),
+                Diag(Smell, At(11, 21, 11, 32), "TestMethod1", "IsValid, Add")
+                    .WithAdditionalLocation(At(11, 21, 11, 32))  // method name
+                    .WithAdditionalLocation(At(15, 13, 15, 47))  // 1st assert
+                    .WithAdditionalLocation(At(16, 13, 16, 50))); // 2nd assert
+
+        // The same through a local: in var o = c.Build(); Assert.IsTrue(o.IsValid()); the local is only what IsValid() is called on
+        // (TestMethod1, no diagnostic). But the value of a local that is checked, as in r.Size after var r = c.Run(), is the result of
+        // the call that set it, so Run is a method under test (TestMethod2).
+        [TestMethod]
+        public Task CallBehindALocalReceiverIsNotAMethodUnderTest() =>
+            VerifyAsync(Smell, Source("ChainThroughLocal.cs"),
+                Diag(Smell, At(21, 21, 21, 32), "TestMethod2", "Run, Check")
+                    .WithAdditionalLocation(At(21, 21, 21, 32))  // method name
+                    .WithAdditionalLocation(At(26, 13, 26, 39))  // 1st assert
+                    .WithAdditionalLocation(At(27, 13, 27, 37))); // 2nd assert
+
+        // System methods are never the method under test, but a call inside one still is: Check in the lambda given to All(), and
+        // Run at the start of the chain Run().ToString().Length.
+        [TestMethod]
+        public Task CallsInsideSystemMethodsAreStillSeen() =>
+            VerifyAsync(Smell, Source("SystemCallsAreTransparent.cs"),
+                Diag(Smell, At(13, 21, 13, 32), "TestMethod1", "Check, Run")
+                    .WithAdditionalLocation(At(13, 21, 13, 32))  // method name
+                    .WithAdditionalLocation(At(18, 13, 18, 54))  // 1st assert
+                    .WithAdditionalLocation(At(19, 13, 19, 58))); // 2nd assert
+
+        // Add(int, int) and Add(double, double) are one method under test; the message names it once.
+        [TestMethod]
+        public Task OverloadsOfOneMethodAreOneMethod() =>
+            VerifyAsync(Smell, Source("OverloadsOfOneMethod.cs"),
+                Diag(Smell, At(20, 21, 20, 32), "TestMethod2", "Add, Mul")
+                    .WithAdditionalLocation(At(20, 21, 20, 32))  // method name
+                    .WithAdditionalLocation(At(24, 13, 24, 44))  // 1st assert
+                    .WithAdditionalLocation(At(25, 13, 25, 50))  // 2nd assert
+                    .WithAdditionalLocation(At(26, 13, 26, 44))); // 3rd assert
+
+        // The value goes through two locals: var r = c.Run(); var s = r + 1; Assert.AreEqual(2, s).
+        [TestMethod]
+        public Task ValueReachedThroughTwoLocalsIsFollowed() =>
+            VerifyAsync(Smell, Source("TwoHops.cs"),
+                Diag(Smell, At(10, 21, 10, 32), "TestMethod1", "Run, Check")
+                    .WithAdditionalLocation(At(10, 21, 10, 32))  // method name
+                    .WithAdditionalLocation(At(17, 13, 17, 34))  // 1st assert
+                    .WithAdditionalLocation(At(18, 13, 18, 37))); // 2nd assert
+
+        // x += c.Run() sets x as well.
+        [TestMethod]
+        public Task CompoundAssignmentIsFollowed() =>
+            VerifyAsync(Smell, Source("CompoundAssignment.cs"),
+                Diag(Smell, At(10, 21, 10, 32), "TestMethod1", "Run, Check")
+                    .WithAdditionalLocation(At(10, 21, 10, 32))  // method name
+                    .WithAdditionalLocation(At(17, 13, 17, 34))  // 1st assert
+                    .WithAdditionalLocation(At(18, 13, 18, 37))); // 2nd assert
+
+        // var (a, _) = c.Pair() sets a; c.TryGet(out var n) sets n.
+        [TestMethod]
+        public Task DeconstructionAndOutArgumentsAreFollowed() =>
+            VerifyAsync(Smell, Source("DeconstructionAndOut.cs"),
+                Diag(Smell, At(10, 21, 10, 32), "TestMethod1", "Pair, Check")
+                    .WithAdditionalLocation(At(10, 21, 10, 32))  // method name
+                    .WithAdditionalLocation(At(16, 13, 16, 34))  // 1st assert
+                    .WithAdditionalLocation(At(17, 13, 17, 37)), // 2nd assert
+                Diag(Smell, At(22, 21, 22, 32), "TestMethod2", "TryGet, Check")
+                    .WithAdditionalLocation(At(22, 21, 22, 32))  // method name
+                    .WithAdditionalLocation(At(28, 13, 28, 34))  // 1st assert
+                    .WithAdditionalLocation(At(29, 13, 29, 37))); // 2nd assert
+
+        // The call under test of ThrowsException is the one in its action argument: Parse and Format are two methods (TestMethod1),
+        // Parse twice is one (TestMethod2, no diagnostic), and the action can be a method group (TestMethod3).
+        [TestMethod]
+        public Task ThrowsExceptionActionIsFollowed() =>
+            VerifyAsync(Smell, Source("ThrowsExceptionAction.cs"),
+                Diag(Smell, At(11, 21, 11, 32), "TestMethod1", "Parse, Format")
+                    .WithAdditionalLocation(At(11, 21, 11, 32))  // method name
+                    .WithAdditionalLocation(At(15, 13, 15, 75))  // 1st assert
+                    .WithAdditionalLocation(At(16, 13, 16, 73)), // 2nd assert
+                Diag(Smell, At(31, 21, 31, 32), "TestMethod3", "Boom1, Boom2")
+                    .WithAdditionalLocation(At(31, 21, 31, 32))  // method name
+                    .WithAdditionalLocation(At(35, 13, 35, 63))  // 1st assert
+                    .WithAdditionalLocation(At(36, 13, 36, 61))); // 2nd assert
+
+        // Only what is assigned before an assertion counts for it: r = c.Mul(1, 2) after the last assertion is not checked
+        // (TestMethod1, no diagnostic); before the second one it is (TestMethod2).
+        [TestMethod]
+        public Task AssignmentAfterTheAssertionIsNotConsidered() =>
+            VerifyAsync(Smell, Source("ReassignedAfterAssertion.cs"),
+                Diag(Smell, At(22, 21, 22, 32), "TestMethod2", "Run, Mul")
+                    .WithAdditionalLocation(At(22, 21, 22, 32))  // method name
+                    .WithAdditionalLocation(At(27, 13, 27, 34))  // 1st assert
+                    .WithAdditionalLocation(At(29, 13, 29, 34))); // 2nd assert
+
+        // Assert.Fail checks nothing, so a test with one other assertion is not looked at, even if that one assertion has two methods in it.
+        [TestMethod]
+        public Task FailIsNotAnAssertionToCount() =>
+            VerifyAsync(Smell, Source("FailDoesNotCount.cs"));
     }
 }
