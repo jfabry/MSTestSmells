@@ -21,7 +21,7 @@ The analyzers target the MSTest 3.x assertion API (`Microsoft.VisualStudio.TestT
 | Duplicate Assert       | The test checks for the same condition multiple times within the same test method (with or without a message; `Fail` and `Inconclusive` check no condition). |
 | Eager Test             | The test has multiple assertions, and they check the results of more than one method (a method is the call that produces the checked value, not the calls that only prepare it). |
 | Empty Test             | The test contains no executable statements: its body is empty, or only has statements that do nothing (`;`, `return;`, an empty block, a local declared without a value or set to a constant). |
-| Exception Handling     | The test throws or catches an exception.                                           |
+| Exception Handling     | The test throws an exception or catches one (a `try` with a `catch`). Not reported: a `try`/`finally` without `catch`, a `throw` in the action of `Assert.ThrowsException`, and `throw new NotImplementedException()`. |
 | General Fixture        | The setup fixture sets up variables used in only some tests.                       |
 | Ignored Test           | The test has the \[Ignore\] attribute.                                               |
 | Magic Number Test      | The test has assertions with literal values as arguments.                          |

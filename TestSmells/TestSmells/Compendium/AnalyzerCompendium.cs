@@ -102,6 +102,7 @@ namespace TestSmells.Compendium
             var redundantAssertionAssertions = RedundantAssertionAnalyzer.RelevantAssertions(compilationContext.Compilation);
             var obviousFailAssertions = ObviousFailAnalyzer.RelevantAssertions(compilationContext.Compilation);
             var fileSymbols = new MysteryGuestAnalyzer.FileSymbols(compilationContext.Compilation);
+            var exceptionSymbols = new ExceptionHandlingAnalyzer.Symbols(compilationContext.Compilation);
 
 
             // We register a Symbol Start Action to filter all test classes and their test methods
@@ -113,7 +114,7 @@ namespace TestSmells.Compendium
                 symbolStartContext.RegisterOperationAction(EmptyTestAnalyzer.AnalyzeMethodBodyOperation, OperationKind.MethodBody);
 
                 //Exception Handling
-                ExceptionHandlingAnalyzer.RegisterOperationActions(symbolStartContext);
+                ExceptionHandlingAnalyzer.RegisterOperationActions(symbolStartContext, exceptionSymbols);
                 //Conditional Test
                 ConditionalTestAnalyzer.RegisterOperationActions(symbolStartContext);
                 //Sleepy Test

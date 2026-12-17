@@ -21,6 +21,10 @@ namespace Corpus
             {
                 Assert.Fail(ex.ToString());
             }
+            finally
+            {
+                a.Clear();
+            }
             var b = new List<int>();
             Assert.AreEqual(b, a);
 
