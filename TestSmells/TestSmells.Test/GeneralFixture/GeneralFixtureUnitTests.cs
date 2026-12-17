@@ -53,5 +53,100 @@ namespace TestSmells.Test.GeneralFixture
             VerifyAsync(Smell, Source("OverloadedTests.cs"),
                 Diag(Smell, At(14, 13, 14, 27), "field_num1", "Same"),
                 Diag(Smell, At(15, 13, 15, 27), "field_num2", "Same"));
+
+        // A field that the test uses through a helper method (two levels) or an expression-bodied property is used (GF-01). Only
+        // field_num3 is not used.
+        [TestMethod]
+        public Task FieldUsedThroughHelperIsUsed() =>
+            VerifyAsync(Smell, Source("Helper.cs"),
+                Diag(Smell, At(17, 13, 17, 27), "field_num3", "TestMethod1"));
+
+        // Dependency injection (GF-01): _sut is built from _mock, so a test that uses _sut uses _mock too. It does not go the other way:
+        // TestMethod2 uses _mock and not _sut.
+        [TestMethod]
+        public Task FieldReadToSetUpAnotherFieldIsUsedWithIt() =>
+            VerifyAsync(Smell, Source("DependencyOnAnotherField.cs"),
+                Diag(Smell, At(28, 13, 28, 27), "field_num1", "TestMethod1"),
+                Diag(Smell, At(27, 13, 27, 74), "_sut", "TestMethod2"),
+                Diag(Smell, At(28, 13, 28, 27), "field_num1", "TestMethod2"));
+
+        // The same when the value is made by a helper that reads the field.
+        [TestMethod]
+        public Task FieldReadByAHelperToSetUpAnotherFieldIsUsedWithIt() =>
+            VerifyAsync(Smell, Source("DependencyThroughHelper.cs"));
+
+        // Setup that is not a plain `field = value` (GF-02): an auto-property, a deconstruction, `??=`, an `out` argument (reported at the
+        // argument), `+=`, `++`, and a field of a struct field (reported for the struct field). None of them is used by the test.
+        [TestMethod]
+        public Task OtherShapesOfSetupAreFixtureFields() =>
+            VerifyAsync(Smell, Source("InitShapes.cs"),
+                Diag(Smell, At(25, 13, 25, 21), "Prop", "TestMethod1"),
+                Diag(Smell, At(26, 13, 26, 30), "_a", "TestMethod1"),
+                Diag(Smell, At(26, 13, 26, 30), "_b", "TestMethod1"),
+                Diag(Smell, At(27, 13, 27, 23), "_c", "TestMethod1"),
+                Diag(Smell, At(28, 31, 28, 37), "_d", "TestMethod1"),
+                Diag(Smell, At(29, 13, 29, 20), "_e", "TestMethod1"),
+                Diag(Smell, At(30, 13, 30, 17), "_f", "TestMethod1"),
+                Diag(Smell, At(31, 13, 31, 21), "_s", "TestMethod1"));
+
+        // Setup in a helper that the [TestInitialize] method calls (GF-02), reported at the assignment in the helper.
+        [TestMethod]
+        public Task SetupInAHelperCalledFromInitIsSetup() =>
+            VerifyAsync(Smell, Source("InitCallsHelper.cs"),
+                Diag(Smell, At(20, 13, 20, 27), "field_num2", "TestMethod1"));
+
+        // A local function that the init method calls is a helper like a method: its assignments are setup, at the assignment in it.
+        [TestMethod]
+        public Task SetupInALocalFunctionCalledFromInitIsSetup() =>
+            VerifyAsync(Smell, Source("InitCallsLocalFunction.cs"),
+                Diag(Smell, At(17, 17, 17, 31), "field_num2", "TestMethod1"));
+
+        // An assignment in a lambda in the init method does not run with it, so it is not setup (GF-04).
+        [TestMethod]
+        public Task AssignmentInALambdaInInitIsNotSetup() =>
+            VerifyAsync(Smell, Source("LambdaInInit.cs"));
+
+        // `nameof(field)` is not a use of the field (GF-04).
+        [TestMethod]
+        public Task NameofIsNotAUseOfTheField() =>
+            VerifyAsync(Smell, Source("NameofIsNotAUse.cs"),
+                Diag(Smell, At(14, 13, 14, 27), "field_num1", "TestMethod1"),
+                Diag(Smell, At(15, 13, 15, 27), "field_num2", "TestMethod1"));
+
+        // An [Ignore]d test is not run, so it is not compared with the fixture (GF-04): TestMethod2 is not reported.
+        [TestMethod]
+        public Task IgnoredTestIsNotComparedWithTheFixture() =>
+            VerifyAsync(Smell, Source("IgnoredTest.cs"),
+                Diag(Smell, At(15, 13, 15, 27), "field_num2", "TestMethod1"));
+
+        [TestMethod]
+        public Task TestsOfAnIgnoredClassAreNotComparedWithTheFixture() =>
+            VerifyAsync(Smell, Source("IgnoredClass.cs"));
+
+        // The [TestInitialize] method is in a base class (GF-03): the tests of the derived [TestClass] are compared with it, and the
+        // report is at the assignment in the base class.
+        [TestMethod]
+        public Task InitInABaseClassIsTheFixtureOfTheDerivedTestClass() =>
+            VerifyAsync(Smell, Source("InheritedInit.cs"),
+                Diag(Smell, At(14, 13, 14, 27), "field_num2", "TestMethod1"));
+
+        // The base class is a [TestClass] too: its own test and the test of the derived class are both compared with its init method.
+        [TestMethod]
+        public Task InitInABaseTestClassIsTheFixtureOfBothClasses() =>
+            VerifyAsync(Smell, Source("InheritedInitFromTestClass.cs"),
+                Diag(Smell, At(15, 13, 15, 27), "field_num2", "BaseTest"),
+                Diag(Smell, At(15, 13, 15, 27), "field_num2", "TestMethod1"));
+
+        // The base class is generic: the members are those of the definition, whichever instance the tests use.
+        [TestMethod]
+        public Task InitAndHelperInAGenericBaseClass() =>
+            VerifyAsync(Smell, Source("InheritedGeneric.cs"),
+                Diag(Smell, At(14, 13, 14, 27), "field_num2", "TestMethod1"));
+
+        // A helper in the base class that uses an inherited field.
+        [TestMethod]
+        public Task FieldUsedByAHelperInTheBaseClassIsUsed() =>
+            VerifyAsync(Smell, Source("InheritedHelper.cs"),
+                Diag(Smell, At(20, 13, 20, 27), "field_num2", "TestMethod1"));
     }
 }

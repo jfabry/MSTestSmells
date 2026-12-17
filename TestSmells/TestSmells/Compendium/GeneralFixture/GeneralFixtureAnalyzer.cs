@@ -23,162 +23,373 @@ namespace TestSmells.Compendium.GeneralFixture
 
         /// <summary>
         /// Unlike the other smells this one works per test class, not per test method: from the compilation start it registers a
-        /// symbol-start action over named types. Does nothing if TestInitializeAttribute cannot be resolved.
+        /// symbol action over named types. Does nothing if TestInitializeAttribute cannot be resolved.
         /// </summary>
         internal static void RegisterClassAnalysis(CompilationStartAnalysisContext context, INamedTypeSymbol testClassAttr, INamedTypeSymbol testMethodAttr)
         {
             var initTestMethodAttr = context.Compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.TestInitializeAttribute");
             if (initTestMethodAttr is null) { return; }
+            // Without the Ignore attribute no test is left out for being ignored.
+            var ignoreAttr = context.Compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.IgnoreAttribute");
 
-            var analyzeClass = AnalyzeClassSymbol(testClassAttr, initTestMethodAttr, testMethodAttr);
+            // What each method refers to and assigns, shared by the classes of the compilation (a base class is read once).
+            var methodFacts = new ConcurrentDictionary<IMethodSymbol, MethodFacts>(SymbolEqualityComparer.Default);
 
-            context.RegisterSymbolStartAction(analyzeClass, SymbolKind.NamedType);
+            context.RegisterSymbolAction(AnalyzeClass(testClassAttr, initTestMethodAttr, testMethodAttr, ignoreAttr, methodFacts), SymbolKind.NamedType);
         }
 
         /// <summary>
-        /// Returns the symbol-start action for a class: for a [TestClass] with a [TestInitialize] method it collects the fields
-        /// (also those inherited from the base classes), the test methods and the init method, and registers the operation analysis (AnalyzeMethodOperations) and the symbol-end
-        /// analysis (AnalyzeSymbolEnd) that reports. Other classes are skipped.
+        /// Returns the action for a type: for a [TestClass] (that is not [Ignore]d) it finds what the [TestInitialize] methods of the
+        /// class and of its base classes set up, and reports, for every test declared in the class that is not [Ignore]d, each
+        /// assignment of a fixture member that the test does not use, at that assignment (a member assigned twice is reported twice).
+        /// A test uses a member when it refers to it, in its own body or in the methods and property accessors it reaches in the
+        /// class and its base classes, or when it uses a member that the member was set up from (<c>_sut = new Sut(_mock)</c> makes
+        /// a use of _sut a use of _mock). Other classes are skipped.
         /// </summary>
-        private static Action<SymbolStartAnalysisContext> AnalyzeClassSymbol(INamedTypeSymbol testClassAttr, INamedTypeSymbol initTestMethodAttr, INamedTypeSymbol testMethodAttr)
-        {
-            return (SymbolStartAnalysisContext context) =>
-            {
-                var classSymbol = (INamedTypeSymbol)context.Symbol;
-                if (!TestUtils.AttributeIsInSymbol(testClassAttr, classSymbol)) { return; }
-
-                IMethodSymbol testInitMethod = null;
-                var testMethods = new List<IMethodSymbol>();
-                var fields = new List<IFieldSymbol>();
-                var members = classSymbol.GetMembers();
-                foreach (var member in members)
-                {
-                    if (member.Kind == SymbolKind.Method)
-                    {
-                        if (TestUtils.AttributeIsInSymbol(testMethodAttr, member)) { testMethods.Add((IMethodSymbol)member); }
-                        if (TestUtils.AttributeIsInSymbol(initTestMethodAttr, member)) { testInitMethod = (IMethodSymbol)member; }
-
-                    }
-                    if (member.Kind == SymbolKind.Field)
-                    {
-                        fields.Add((IFieldSymbol)member);
-                    }
-                }
-                if (testInitMethod == null) return;
-
-                //the init method can assign the fields inherited from the base classes too
-                for (var baseType = classSymbol.BaseType; baseType != null; baseType = baseType.BaseType)
-                {
-                    fields.AddRange(baseType.GetMembers().OfType<IFieldSymbol>());
-                }
-
-                var initFields = new ConcurrentBag<Tuple<IFieldSymbol, Location>>();
-
-                var usedFieldsPerTest = new ConcurrentDictionary<IMethodSymbol, List<IFieldSymbol>>(SymbolEqualityComparer.Default);
-
-
-                var analyzeOperations = AnalyzeMethodOperations(fields, testInitMethod, testMethods, initFields, usedFieldsPerTest);
-                context.RegisterOperationAction(analyzeOperations, OperationKind.MethodBody);
-
-
-                var analyzeSymbolEnd = AnalyzeSymbolEnd(testInitMethod, initFields, usedFieldsPerTest);
-                context.RegisterSymbolEndAction(analyzeSymbolEnd);
-
-            };
-        }
-
-        /// <summary>
-        /// Runs at the end of the class: for each test, reports every assignment in the [TestInitialize] method whose field the
-        /// test never references, at that assignment (a field assigned twice is reported twice).
-        /// </summary>
-        private static Action<SymbolAnalysisContext> AnalyzeSymbolEnd(IMethodSymbol testInitMethod,
-            ConcurrentBag<Tuple<IFieldSymbol, Location>> initFields,
-            ConcurrentDictionary<IMethodSymbol, List<IFieldSymbol>> usedFieldsPerTest)
+        private static Action<SymbolAnalysisContext> AnalyzeClass(INamedTypeSymbol testClassAttr, INamedTypeSymbol initTestMethodAttr,
+            INamedTypeSymbol testMethodAttr, INamedTypeSymbol ignoreAttr, ConcurrentDictionary<IMethodSymbol, MethodFacts> methodFacts)
         {
             return (SymbolAnalysisContext context) =>
             {
-                foreach (var pair in usedFieldsPerTest)
+                var classSymbol = (INamedTypeSymbol)context.Symbol;
+                if (!TestUtils.AttributeIsInSymbol(testClassAttr, classSymbol)) { return; }
+                if (IsIgnored(ignoreAttr, classSymbol)) { return; }
+
+                var fixture = new Fixture(context.Compilation, classSymbol, methodFacts);
+
+                // MSTest runs the [TestInitialize] method of every class in the hierarchy before each test. One in a class without
+                // source (a base class from another assembly) has no code to look at.
+                var initMethods = fixture.Hierarchy.Where(type => type.DeclaringSyntaxReferences.Length > 0)
+                    .SelectMany(type => type.GetMembers().OfType<IMethodSymbol>())
+                    .Where(method => TestUtils.AttributeIsInSymbol(initTestMethodAttr, method))
+                    .ToList();
+                if (initMethods.Count == 0) { return; }
+
+                var tests = classSymbol.GetMembers().OfType<IMethodSymbol>()
+                    .Where(method => TestUtils.AttributeIsInSymbol(testMethodAttr, method) && !IsIgnored(ignoreAttr, method))
+                    .ToList();
+                if (tests.Count == 0) { return; }
+
+                // The assignments of fixture members that the init methods make, directly or in the methods they call
+                var setups = new List<Setup>();
+                foreach (var initMethod in initMethods)
                 {
-                    var unusedFields = new List<Tuple<IFieldSymbol, Location>>(initFields);
-                    var testMethodName = pair.Key.Name;
-                    var usedFields = pair.Value;
-                    foreach (var usedField in usedFields)
+                    foreach (var facts in fixture.Reach(new[] { initMethod }))
                     {
-                        foreach (var fieldTuple in initFields.Where(t => TestUtils.SymbolEquals(t.Item1, usedField)))
+                        foreach (var assignment in facts.Assignments)
                         {
-                            unusedFields.Remove(fieldTuple);
+                            var member = assignment.Targets.FirstOrDefault(fixture.IsMember);
+                            if (member == null) { continue; }
+                            if (setups.Any(s => s.Assignment.Location == assignment.Location && TestUtils.SymbolEquals(s.Member, member))) { continue; }
+                            setups.Add(new Setup(member, assignment, initMethod));
                         }
                     }
+                }
 
-                    foreach (var (symbol, location) in unusedFields)
+                var setupsOfMember = setups.GroupBy(s => s.Member, SymbolEqualityComparer.Default).ToDictionary(g => g.Key, g => g.ToList(), SymbolEqualityComparer.Default);
+
+                foreach (var test in tests)
+                {
+                    var used = UsedMembers(fixture, test, setupsOfMember);
+                    foreach (var setup in setups.Where(s => !used.Contains(s.Member)))
                     {
-
-
-                        var diagnostic = Diagnostic.Create(Rule, location, properties: TestUtils.ImmProperty("MethodName", testInitMethod.ToString()), symbol.Name, testMethodName);
+                        var diagnostic = Diagnostic.Create(Rule, setup.Assignment.Location, properties: TestUtils.ImmProperty("MethodName", setup.InitMethod.ToString()), setup.Member.Name, test.Name);
                         context.ReportDiagnostic(diagnostic);
                     }
-                    
                 }
             };
+        }
 
+        private static bool IsIgnored(INamedTypeSymbol ignoreAttr, ISymbol symbol)
+        {
+            return ignoreAttr != null && TestUtils.AttributeIsInSymbol(ignoreAttr, symbol);
         }
 
         /// <summary>
-        /// Analyzes method bodies. In the [TestInitialize] method it records the field of every plain assignment (=) to a field
-        /// of this class or of one of its base classes (not to a field of an unrelated class), with the location of the assignment; in a test method it records the fields
-        /// the test references, keyed by the test method (overloads of a test are separate entries, and are reported separately).
+        /// The members that the test uses: what it refers to itself or through the methods it reaches, and, for each such member that
+        /// the init methods assign, what is referred to in the value that it is assigned from (also through the methods reached there).
         /// </summary>
-        private static Action<OperationAnalysisContext> AnalyzeMethodOperations(List<IFieldSymbol> fields,
-            IMethodSymbol testInitMethod,
-            List<IMethodSymbol> testMethods,
-            ConcurrentBag<Tuple<IFieldSymbol, Location>> initFields,
-            ConcurrentDictionary<IMethodSymbol, List<IFieldSymbol>> usedFieldsPerTest
-            )
+        private static HashSet<ISymbol> UsedMembers(Fixture fixture, IMethodSymbol test, Dictionary<ISymbol, List<Setup>> setupsOfMember)
         {
-            return (OperationAnalysisContext context) =>
+            var used = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
+            var pending = new Queue<ISymbol>();
+            void Use(ISymbol member)
             {
-                var method = (IMethodBodyOperation)context.Operation;
+                if (used.Add(member)) { pending.Enqueue(member); }
+            }
 
-                var methodSymbol = context.ContainingSymbol;
-                //find all defined fields in the init method
-                if (TestUtils.SymbolEquals(methodSymbol, testInitMethod))
+            foreach (var facts in fixture.Reach(new[] { test }))
+            {
+                foreach (var member in facts.Members) { Use(member); }
+            }
+            while (pending.Count > 0)
+            {
+                if (!setupsOfMember.TryGetValue(pending.Dequeue(), out var setups)) { continue; }
+                foreach (var setup in setups)
                 {
-                    //find all fields that are assigned in the init method
-                    var fieldAssignments = method.Descendants()
-                            .Where(o => o.Kind == OperationKind.SimpleAssignment)
-                            .Cast<ISimpleAssignmentOperation>()
-                            .Where(a => a.Target.Kind == OperationKind.FieldReference);
-                    foreach (var assignment in fieldAssignments)
+                    foreach (var member in setup.Assignment.ValueMembers) { Use(member); }
+                    foreach (var facts in fixture.Reach(setup.Assignment.ValueCalls))
                     {
-                        var targetField = (IFieldReferenceOperation)assignment.Target;
-                        var fieldSymbol = targetField.Field;
-                        //a field of an unrelated class can never be used by the tests as a fixture field
-                        if (!fields.Any(f => TestUtils.SymbolEquals(f.OriginalDefinition, fieldSymbol.OriginalDefinition))) { continue; }
-                        initFields.Add(new Tuple<IFieldSymbol, Location>(fieldSymbol, assignment.Syntax.GetLocation()));
+                        foreach (var member in facts.Members) { Use(member); }
                     }
-                    return;
-
                 }
-                //find all fields used in a test method
-                else if (testMethods.Any(ms => TestUtils.SymbolEquals(methodSymbol, ms)))
-                {
-                    var used_fields = new List<IFieldSymbol>();
-                    //find all fields that are assigned in the init method
-                    var fieldReferences = method.Descendants()
-                            .Where(o => o.Kind == OperationKind.FieldReference)
-                            .Cast<IFieldReferenceOperation>();
-                    foreach (var fieldRef in fieldReferences)
-                    {
-                        var fieldSymbol = fieldRef.Field;
-                        used_fields.Add(fieldSymbol);
-                    }
-                    usedFieldsPerTest.TryAdd((IMethodSymbol)methodSymbol, used_fields);
-                    return;
-                }
-
-            };
+            }
+            return used;
         }
 
+        /// <summary>An assignment to a fixture member in an init method, or in a method that it calls.</summary>
+        private sealed class Setup
+        {
+            public Setup(ISymbol member, Assignment assignment, IMethodSymbol initMethod)
+            {
+                Member = member;
+                Assignment = assignment;
+                InitMethod = initMethod;
+            }
 
+            public ISymbol Member { get; }
+            public Assignment Assignment { get; }
+            public IMethodSymbol InitMethod { get; }
+        }
+
+        /// <summary>
+        /// A test class, with what is needed to follow a test or an init method into the other methods of the class: the class and its
+        /// base classes, the fields and auto-properties that they declare (the fixture members), and the facts about each method.
+        /// </summary>
+        private sealed class Fixture
+        {
+            private readonly Compilation compilation;
+            private readonly ConcurrentDictionary<IMethodSymbol, MethodFacts> methodFacts;
+            private readonly HashSet<INamedTypeSymbol> typesInSource = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
+            private readonly HashSet<ISymbol> members = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
+
+            /// <summary>The class, then its base classes.</summary>
+            public List<INamedTypeSymbol> Hierarchy { get; } = new List<INamedTypeSymbol>();
+
+            public Fixture(Compilation compilation, INamedTypeSymbol classSymbol, ConcurrentDictionary<IMethodSymbol, MethodFacts> methodFacts)
+            {
+                this.compilation = compilation;
+                this.methodFacts = methodFacts;
+                for (var type = classSymbol; type != null; type = type.BaseType)
+                {
+                    Hierarchy.Add(type);
+                    // Only a type with code can be followed into.
+                    if (type.DeclaringSyntaxReferences.Length > 0) { typesInSource.Add(type.OriginalDefinition); }
+                    foreach (var field in type.GetMembers().OfType<IFieldSymbol>())
+                    {
+                        members.Add(field.OriginalDefinition);
+                        // The backing field of an auto-property stands for the property.
+                        if (field.AssociatedSymbol is IPropertySymbol property) { members.Add(property.OriginalDefinition); }
+                    }
+                }
+            }
+
+            public bool IsMember(ISymbol symbol)
+            {
+                return members.Contains(symbol);
+            }
+
+            /// <summary>
+            /// The facts about the given methods and about every method of the class or its base classes that they call, refer to or
+            /// reach through a property, transitively. A method outside those classes is not followed (it cannot use the fields).
+            /// </summary>
+            public List<MethodFacts> Reach(IEnumerable<IMethodSymbol> start)
+            {
+                var reached = new List<MethodFacts>();
+                var visited = new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default);
+                var pending = new Stack<IMethodSymbol>(start.Where(CanFollow).Select(method => method.OriginalDefinition));
+                while (pending.Count > 0)
+                {
+                    var method = pending.Pop();
+                    if (!visited.Add(method)) { continue; }
+                    var facts = methodFacts.GetOrAdd(method, m => MethodFacts.Create(compilation, m));
+                    reached.Add(facts);
+                    foreach (var call in facts.Calls.Where(CanFollow)) { pending.Push(call); }
+                }
+                return reached;
+            }
+
+            private bool CanFollow(IMethodSymbol method)
+            {
+                return typesInSource.Contains(method.ContainingType.OriginalDefinition);
+            }
+        }
+
+        /// <summary>
+        /// What one method does with the fields and properties: the symbols it refers to, the methods it calls or refers to (the
+        /// accessors of a property it refers to are among them) and the assignments it makes. Made from the code of the method, read
+        /// through the semantic model, so it also works for a method of another class or file. The symbols are original definitions.
+        /// </summary>
+        private sealed class MethodFacts
+        {
+            /// <summary>Every field and property that the method refers to, whatever it does with it. <c>nameof(x)</c> does not count.</summary>
+            public HashSet<ISymbol> Members { get; } = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
+
+            public HashSet<IMethodSymbol> Calls { get; } = new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default);
+
+            /// <summary>
+            /// The assignments to fields and properties, as an assignment of any kind, <c>++</c>/<c>--</c> or an <c>out</c>/<c>ref</c>
+            /// argument. Not the ones in a lambda or a local function: they run when the delegate is called, not with the method (a
+            /// local function that the method calls is a method of its own here).
+            /// </summary>
+            public List<Assignment> Assignments { get; } = new List<Assignment>();
+
+            public static MethodFacts Create(Compilation compilation, IMethodSymbol method)
+            {
+                var facts = new MethodFacts();
+                foreach (var reference in method.DeclaringSyntaxReferences)
+                {
+                    var node = reference.GetSyntax();
+                    var operation = compilation.GetSemanticModel(node.SyntaxTree).GetOperation(node);
+                    if (operation is ILocalFunctionOperation)
+                    {
+                        // The body of the local function is the method here, so what it assigns counts.
+                        foreach (var child in operation.ChildOperations) { facts.Scan(child, false); }
+                    }
+                    else if (operation != null)
+                    {
+                        facts.Scan(operation, false);
+                    }
+                }
+                return facts;
+            }
+
+            private void Scan(IOperation operation, bool inFunction)
+            {
+                if (!NoteReferences(operation, Members, Calls)) { return; }
+                if (operation is IAnonymousFunctionOperation || operation is ILocalFunctionOperation) { inFunction = true; }
+                if (!inFunction) { RecordAssignment(operation); }
+                foreach (var child in operation.ChildOperations) { Scan(child, inFunction); }
+            }
+
+            private void RecordAssignment(IOperation operation)
+            {
+                switch (operation)
+                {
+                    case IAssignmentOperation assignment:
+                        // Simple, compound (+=), coalesce (??=) and deconstruction assignments
+                        Record(assignment.Target, new[] { assignment.Value }, assignment.Syntax);
+                        break;
+                    case IIncrementOrDecrementOperation incrementOrDecrement:
+                        Record(incrementOrDecrement.Target, Array.Empty<IOperation>(), incrementOrDecrement.Syntax);
+                        break;
+                    case IArgumentOperation argument when argument.Parent is IInvocationOperation invocation
+                        && (argument.Parameter?.RefKind == RefKind.Out || argument.Parameter?.RefKind == RefKind.Ref):
+                        // What is assigned is made from the other arguments
+                        Record(argument.Value, invocation.Arguments.Where(other => other != argument).Select(other => other.Value), argument.Syntax);
+                        break;
+                }
+            }
+
+            private void Record(IOperation target, IEnumerable<IOperation> values, SyntaxNode syntax)
+            {
+                var targets = new List<ISymbol[]>();
+                CollectTargets(target, targets);
+                if (targets.Count == 0) { return; }
+
+                var valueMembers = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
+                var valueCalls = new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default);
+                foreach (var value in values) { CollectReferences(value, valueMembers, valueCalls); }
+                foreach (var chain in targets)
+                {
+                    Assignments.Add(new Assignment(chain, syntax.GetLocation(), valueMembers, valueCalls));
+                }
+            }
+
+            /// <summary>
+            /// The field or property that is assigned, for each element of a deconstruction. As a chain: the member, and, if it is a
+            /// member of a value type held in a field or property (<c>_s.X = 1</c>), that field or property after it, because
+            /// assigning a member of a struct changes the struct.
+            /// </summary>
+            private static void CollectTargets(IOperation target, List<ISymbol[]> chains)
+            {
+                while (target is IConversionOperation conversion && conversion.IsImplicit) { target = conversion.Operand; }
+                if (target is ITupleOperation tuple)
+                {
+                    foreach (var element in tuple.Elements) { CollectTargets(element, chains); }
+                    return;
+                }
+
+                var chain = new List<ISymbol>();
+                for (var current = target; current != null;)
+                {
+                    IOperation instance;
+                    if (current is IFieldReferenceOperation field)
+                    {
+                        chain.Add(field.Field.OriginalDefinition);
+                        instance = field.Instance;
+                    }
+                    else if (current is IPropertyReferenceOperation property)
+                    {
+                        chain.Add(property.Property.OriginalDefinition);
+                        instance = property.Instance;
+                    }
+                    else
+                    {
+                        break;
+                    }
+                    current = instance != null && instance.Type != null && instance.Type.IsValueType ? instance : null;
+                }
+                if (chain.Count > 0) { chains.Add(chain.ToArray()); }
+            }
+
+            private static void CollectReferences(IOperation operation, HashSet<ISymbol> members, HashSet<IMethodSymbol> calls)
+            {
+                if (!NoteReferences(operation, members, calls)) { return; }
+                foreach (var child in operation.ChildOperations) { CollectReferences(child, members, calls); }
+            }
+
+            /// <summary>
+            /// Notes what the operation itself refers to. False when what is inside it is not a use of anything: a <c>nameof</c>.
+            /// </summary>
+            private static bool NoteReferences(IOperation operation, HashSet<ISymbol> members, HashSet<IMethodSymbol> calls)
+            {
+                switch (operation)
+                {
+                    case INameOfOperation _:
+                        return false;
+                    case IFieldReferenceOperation field:
+                        members.Add(field.Field.OriginalDefinition);
+                        break;
+                    case IPropertyReferenceOperation property:
+                        members.Add(property.Property.OriginalDefinition);
+                        AddCall(calls, property.Property.GetMethod);
+                        AddCall(calls, property.Property.SetMethod);
+                        break;
+                    case IInvocationOperation invocation:
+                        AddCall(calls, invocation.TargetMethod);
+                        break;
+                    case IMethodReferenceOperation reference:
+                        AddCall(calls, reference.Method);
+                        break;
+                }
+                return true;
+            }
+
+            private static void AddCall(HashSet<IMethodSymbol> calls, IMethodSymbol method)
+            {
+                if (method != null) { calls.Add(method.OriginalDefinition); }
+            }
+        }
+
+        /// <summary>
+        /// An assignment to a field or property: where it is, the member that it assigns (see MethodFacts.CollectTargets for the
+        /// chain), and what the value that is assigned refers to.
+        /// </summary>
+        private sealed class Assignment
+        {
+            public Assignment(ISymbol[] targets, Location location, HashSet<ISymbol> valueMembers, HashSet<IMethodSymbol> valueCalls)
+            {
+                Targets = targets;
+                Location = location;
+                ValueMembers = valueMembers;
+                ValueCalls = valueCalls;
+            }
+
+            public ISymbol[] Targets { get; }
+            public Location Location { get; }
+            public HashSet<ISymbol> ValueMembers { get; }
+            public HashSet<IMethodSymbol> ValueCalls { get; }
+        }
     }
 }
