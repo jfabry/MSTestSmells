@@ -40,7 +40,8 @@ namespace TestSmells.MagicNumber
             var diagnostic = context.Diagnostics.First();
             var diagnosticSpan = diagnostic.Location.SourceSpan;
 
-            var methodCall = (ArgumentSyntax) root.FindNode(diagnosticSpan);
+            // The diagnostic is on the expression of the argument, which is narrower than the argument when it has a name
+            var methodCall = root.FindNode(diagnosticSpan).AncestorsAndSelf().OfType<ArgumentSyntax>().First();
 
             // Register a code action that will invoke the fix.
             context.RegisterCodeFix(
@@ -79,7 +80,8 @@ namespace TestSmells.MagicNumber
                 }
             }
 
-            var newInvocation = invocation.WithArgumentList(argumentList.ReplaceNode(argument, Argument(IdentifierName(varname))));
+            // The argument keeps its name: a positional argument after a named one that is out of order does not compile
+            var newInvocation = invocation.WithArgumentList(argumentList.ReplaceNode(argument, argument.WithExpression(IdentifierName(varname))));
             
             var editor = new SyntaxEditor(root, document.Project.Solution.Services);
             editor.InsertBefore(invocation.Parent, new[] { localDeclaration});

@@ -24,7 +24,7 @@ The analyzers target the MSTest 3.x assertion API (`Microsoft.VisualStudio.TestT
 | Exception Handling     | The test throws an exception or catches one (a `try` with a `catch`). Not reported: a `try`/`finally` without `catch`, a `throw` in the action of `Assert.ThrowsException`, and `throw new NotImplementedException()`. |
 | General Fixture        | The setup fixture sets up variables (fields or auto-properties, also in a helper or a base class) that a test does not use. What a test uses includes what its helpers and properties use, and what a variable was set up from (`_sut = new Sut(_mock)` uses `_mock`). Ignored tests are not compared. |
 | Ignored Test           | The test has the \[Ignore\] attribute, or its class or a base class has (which ignores all the tests in it). |
-| Magic Number Test      | The test has assertions with literal values as arguments.                          |
+| Magic Number Test      | The test calls `Assert.AreEqual` or `Assert.AreNotEqual` with a number written out as the expected or the actual value: a numeric literal (also negative, cast or in parentheses) or a constant expression made of literals only (`5 * 2`, `~5`). Not checked: other assertions (`IsTrue(list.Count == 3)`, `AreSame`), other arguments (such as the `delta`), strings, characters and booleans, and numbers that have a name (a constant, `int.MaxValue`, `sizeof(int)`). |
 | Mystery Guest          | The test uses external resources, such as a file or database.                      |
 | Redundant Assertion    | The test has an assertion which checks the equality of an object with itself.      |
 | Sleepy Test            | The test uses the sleep() function.                                                |

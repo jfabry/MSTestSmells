@@ -40,5 +40,18 @@ namespace TestSmells.Test.MagicNumber
         public Task CodefixIntLCastInt() =>
             VerifyFixAsync<MagicNumberCodeFix>(Smell, FixSource("IntLCastInt.cs"), FixSource("IntLCastIntFixed.cs"),
                 Diag(Smell, At(12, 29, 12, 35), "AreEqual", "(int)1"));
+
+        // The constant takes the whole expression.
+        [TestMethod]
+        public Task CodefixConstantExpression() =>
+            VerifyFixAsync<MagicNumberCodeFix>(Smell, FixSource("ConstantExpression.cs"), FixSource("ConstantExpressionFixed.cs"),
+                Diag(Smell, At(12, 29, 12, 34), "AreEqual", "5 * 2"));
+
+        // The argument keeps its name (written out of order, a positional argument after it would not compile) and the report is
+        // on the expression, not on the argument.
+        [TestMethod]
+        public Task CodefixNamedArgument() =>
+            VerifyFixAsync<MagicNumberCodeFix>(Smell, FixSource("NamedArgument.cs"), FixSource("NamedArgumentFixed.cs"),
+                Diag(Smell, At(12, 50, 12, 51), "AreEqual", "1"));
     }
 }

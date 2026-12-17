@@ -1,5 +1,4 @@
 ﻿using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
@@ -38,9 +37,9 @@ namespace TestSmells.Compendium.MagicNumber
 
         /// <summary>
         /// Returns an action that, for a call to AreEqual or AreNotEqual, reports the compared arguments (expected or notExpected,
-        /// and actual) that are a numeric literal (see ArgumentIsNumericLiteral). The arguments are found by their parameter, so it
-        /// does not matter where they are written. The report is at the argument as written (with its name, if it has one), and its
-        /// text is the message argument.
+        /// and actual) that are a number written out (see ArgumentIsNumber). The arguments are found by their parameter, so it
+        /// does not matter where they are written. The report is at the expression of the argument (without its name, if it has
+        /// one), and the text of the expression is the message argument.
         /// </summary>
         internal static Action<OperationAnalysisContext> AnalyzeInvocation(HashSet<IMethodSymbol> assertionMethods)
         {
@@ -54,13 +53,13 @@ namespace TestSmells.Compendium.MagicNumber
                 foreach (var argument in invocation.Arguments)
                 {
                     if (!ComparedParameterNames.Contains(argument.Parameter?.Name)) { continue; }
-                    if (!ArgumentIsNumericLiteral(argument)) { continue; }
+                    if (!ArgumentIsNumber(argument)) { continue; }
 
                     //the argument as written: its syntax is not always the ArgumentSyntax (a parenthesized argument gives the inner expression)
                     var argumentSyntax = argument.Syntax.AncestorsAndSelf().OfType<ArgumentSyntax>().FirstOrDefault();
                     if (argumentSyntax is null) { continue; }
 
-                    var diagnostic = Diagnostic.Create(Rule, argumentSyntax.GetLocation(), properties: TestUtils.MethodNameProperty(context), targetMethod.Name, argumentSyntax.ToString());
+                    var diagnostic = Diagnostic.Create(Rule, argumentSyntax.Expression.GetLocation(), properties: TestUtils.MethodNameProperty(context), targetMethod.Name, argumentSyntax.Expression.ToString());
                     context.ReportDiagnostic(diagnostic);
                 }
             };
@@ -69,21 +68,58 @@ namespace TestSmells.Compendium.MagicNumber
         }
 
         /// <summary>
-        /// True if the argument is a numeric literal, however it is dressed: under any number of casts (also the implicit
-        /// conversion to the parameter type), parentheses, or a unary minus or plus (so <c>-1</c> counts). A character, string,
-        /// boolean or null literal does not count, nor does anything that is not a literal, such as a constant.
+        /// True if the argument is a number written out: a numeric literal, or a constant expression made of numeric literals only
+        /// (<c>5 * 2</c>, <c>~5</c>), however dressed: under any number of casts (also the implicit conversion to the parameter type),
+        /// parentheses, unary minus or plus (so <c>-1</c> counts) and <c>checked</c>. The operators are the arithmetic, bitwise and
+        /// shift ones. A character, string, boolean or null literal does not count, nor does a comparison, nor does an expression that
+        /// has anything else in it, such as a constant, <c>sizeof</c> or a variable: that is a name for the number, or not a constant.
         /// </summary>
-        private static bool ArgumentIsNumericLiteral(IArgumentOperation argument)
+        private static bool ArgumentIsNumber(IArgumentOperation argument)
         {
             var value = argument.Value;
-            while (true)
+            while (value is IConversionOperation conversion) { value = conversion.Operand; }
+            // The constant value leaves out what has a user-defined operator or conversion in the middle, which no code fix could extract
+            return value.ConstantValue.HasValue && value.DescendantsAndSelf().All(IsPartOfNumber);
+        }
+
+        private static bool IsPartOfNumber(IOperation operation)
+        {
+            switch (operation)
             {
-                if (value is IConversionOperation conversion) { value = conversion.Operand; }
-                else if (value is IParenthesizedOperation parenthesized) { value = parenthesized.Operand; }
-                else if (value is IUnaryOperation unary && (unary.OperatorKind == UnaryOperatorKind.Minus || unary.OperatorKind == UnaryOperatorKind.Plus)) { value = unary.Operand; }
-                else { break; }
+                // Not through the syntax: the literal of the smallest int (-2147483648) is a literal for the compiler, but its syntax is the minus
+                case ILiteralOperation literal: return IsNumericValue(literal.ConstantValue.Value);
+                case IConversionOperation _:
+                case IParenthesizedOperation _:
+                    return true;
+                case IUnaryOperation unary:
+                    return unary.OperatorKind == UnaryOperatorKind.Minus || unary.OperatorKind == UnaryOperatorKind.Plus || unary.OperatorKind == UnaryOperatorKind.BitwiseNegation;
+                case IBinaryOperation binary:
+                    switch (binary.OperatorKind)
+                    {
+                        case BinaryOperatorKind.Add:
+                        case BinaryOperatorKind.Subtract:
+                        case BinaryOperatorKind.Multiply:
+                        case BinaryOperatorKind.Divide:
+                        case BinaryOperatorKind.Remainder:
+                        case BinaryOperatorKind.LeftShift:
+                        case BinaryOperatorKind.RightShift:
+                        case BinaryOperatorKind.UnsignedRightShift:
+                        case BinaryOperatorKind.And:
+                        case BinaryOperatorKind.Or:
+                        case BinaryOperatorKind.ExclusiveOr:
+                            return true;
+                        default:
+                            return false;
+                    }
+                default:
+                    return false;
             }
-            return value is ILiteralOperation && value.Syntax.IsKind(SyntaxKind.NumericLiteralExpression);
+        }
+
+        private static bool IsNumericValue(object value)
+        {
+            return value is sbyte || value is byte || value is short || value is ushort || value is int || value is uint || value is long || value is ulong
+                || value is float || value is double || value is decimal;
         }
     }
 }

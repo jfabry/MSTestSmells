@@ -33,5 +33,42 @@ namespace TestSmells.Test.MagicNumber
         public Task ParenthesizedNumberIsReported() =>
             VerifyAsync(Smell, Source("Parenthesized.cs"),
                 Diag(Smell, At(12, 29, 12, 32), "AreEqual", "(5)"));
+
+        // An expression made of numeric literals only is as magic as the literal (MN-01): arithmetic, bitwise and shift operators,
+        // also under parentheses and `checked`.
+        [TestMethod]
+        public Task ConstantExpressionOfLiteralsIsReported() =>
+            VerifyAsync(Smell, Source("ConstantExpressions.cs"),
+                Diag(Smell, At(15, 29, 15, 34), "AreEqual", "5 * 2"),
+                Diag(Smell, At(16, 29, 16, 31), "AreEqual", "~5"),
+                Diag(Smell, At(17, 29, 17, 37), "AreEqual", "-(2 + 3)"),
+                Diag(Smell, At(18, 29, 18, 43), "AreEqual", "checked(5 * 2)"),
+                Diag(Smell, At(19, 36, 19, 42), "AreEqual", "1 << 3"));
+
+        // The literal of the smallest int is not a numeric literal for the compiler: it makes the constant of the minus and the literal
+        // together, so there is no literal under the minus to look for.
+        [TestMethod]
+        public Task MinValueLiteralIsReported() =>
+            VerifyAsync(Smell, Source("MinValue.cs"),
+                Diag(Smell, At(12, 29, 12, 40), "AreEqual", "-2147483648"));
+
+        // A name or another expression in it makes it something else than a bare number: a constant, `sizeof`, a member such as
+        // int.MaxValue, a variable.
+        [TestMethod]
+        public Task ExpressionWithSomethingBesidesLiteralsIsNotReported() =>
+            VerifyAsync(Smell, Source("NotOnlyLiterals.cs"));
+
+        // Strings, comparisons and characters are not numbers, also when they are constant expressions of literals.
+        [TestMethod]
+        public Task ConstantExpressionThatIsNotANumberIsNotReported() =>
+            VerifyAsync(Smell, Source("NotNumbers.cs"));
+
+        // For a named argument the report is on the expression, without the name, and so is the text in the message (MN-03), wherever
+        // the argument is written.
+        [TestMethod]
+        public Task NamedArgumentIsReportedWithoutItsName() =>
+            VerifyAsync(Smell, Source("NamedArguments.cs"),
+                Diag(Smell, At(12, 39, 12, 40), "AreEqual", "5"),
+                Diag(Smell, At(13, 50, 13, 51), "AreEqual", "5"));
     }
 }
