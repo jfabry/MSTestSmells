@@ -21,10 +21,10 @@
     <TargetFramework>net10.0</TargetFramework>
     <!--
       The corpus is code to be analyzed, so it contains smells and sloppiness on purpose, and the compiler warns about some of it:
-      CS0078 (the `l` suffix of a long literal looks like a 1), CS0219 (variable assigned but never used) and CS0414 (private
-      field assigned but never used). They are not problems here.
+      CS0078 (the `l` suffix of a long literal looks like a 1), CS0168 (variable declared but never used), CS0219 (variable
+      assigned but never used) and CS0414 (private field assigned but never used). They are not problems here.
     -->
-    <NoWarn>$(NoWarn);CS0078;CS0219;CS0414</NoWarn>
+    <NoWarn>$(NoWarn);CS0078;CS0168;CS0219;CS0414</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <!-- The same versions as TestSmells.Test; the MSTest.TestFramework version is also the one the tests compile the corpus against (see TestSmellReferenceAssembly.cs there). -->

@@ -54,7 +54,8 @@ namespace TestSmells.EmptyTest
             var semanticModel = await document.GetSemanticModelAsync(cancellationToken);
             var notImplementedExceptionType = semanticModel.Compilation.GetTypeByMetadataName(SystemNotImplementedExceptionTypeName);
 
-            //creating the new body with the added "raise new NotImplementedException();" at the end.
+            //creating the new body with the added "throw new NotImplementedException();" at the start (a bare `return;` in the
+            //body would otherwise run first and the test would still pass).
             //Method statements
             var bodyBlockSyntax = methodDeclaration.Body;
             var bodyStatements = bodyBlockSyntax.Statements;
@@ -63,11 +64,19 @@ namespace TestSmells.EmptyTest
             //We generate "raise new NotImplementedException();"
             var generator = SyntaxGenerator.GetGenerator(document);
             var throwStatement = (StatementSyntax)generator.ThrowStatement(generator.ObjectCreationExpression(
-                generator.TypeExpression(notImplementedExceptionType))).WithLeadingTrivia(endBrace.LeadingTrivia).WithAdditionalAnnotations(Simplifier.AddImportsAnnotation, Formatter.Annotation);
+                generator.TypeExpression(notImplementedExceptionType))).WithAdditionalAnnotations(Simplifier.AddImportsAnnotation, Formatter.Annotation);
 
             //We add to the start of the statement block
-            var newBlockStatements = bodyStatements.Insert(0, throwStatement);
-            var newBodyBlockSyntax = bodyBlockSyntax.WithCloseBraceToken(endBrace.WithLeadingTrivia()).WithStatements(newBlockStatements);
+            BlockSyntax newBodyBlockSyntax;
+            if (bodyStatements.Count == 0)
+            {
+                throwStatement = throwStatement.WithLeadingTrivia(endBrace.LeadingTrivia);
+                newBodyBlockSyntax = bodyBlockSyntax.WithCloseBraceToken(endBrace.WithLeadingTrivia()).WithStatements(bodyStatements.Insert(0, throwStatement));
+            }
+            else
+            {
+                newBodyBlockSyntax = bodyBlockSyntax.WithStatements(bodyStatements.Insert(0, throwStatement)).WithAdditionalAnnotations(Formatter.Annotation);
+            }
 
             //Editing the document
             var root = await document.GetSyntaxRootAsync(cancellationToken);

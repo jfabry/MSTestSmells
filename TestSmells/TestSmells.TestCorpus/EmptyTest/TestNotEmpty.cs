@@ -8,7 +8,7 @@ namespace Corpus
         [TestMethod]
         public void TestMethod1()
         {
-            int i = 1;
+            Assert.IsTrue(true);
         }
     }
 

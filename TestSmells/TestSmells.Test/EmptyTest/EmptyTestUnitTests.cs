@@ -23,6 +23,45 @@ namespace TestSmells.Test.EmptyTest
             VerifyAsync(Smell, Source("EmptyTestWithComments.cs"),
                 Diag(Smell, At(9, 21, 9, 32), "TestMethod1"));
 
+        // A body can have statements and still do nothing: an empty statement (`;`), a bare block, a bare `return;`, a local that is
+        // only declared or set to a constant. A test is empty when every statement in it is like that (EM-01); one real statement is enough
+        // for it not to be (`BodiesThatDoSomethingNotReported`).
+        [TestMethod]
+        public Task EmptyStatementReported() =>
+            VerifyAsync(Smell, Source("EmptyStatement.cs"),
+                Diag(Smell, At(9, 21, 9, 32), "TestMethod1"));
+
+        [TestMethod]
+        public Task BareBlockReported() =>
+            VerifyAsync(Smell, Source("BareBlock.cs"),
+                Diag(Smell, At(9, 21, 9, 32), "TestMethod1"));
+
+        [TestMethod]
+        public Task BareReturnReported() =>
+            VerifyAsync(Smell, Source("BareReturn.cs"),
+                Diag(Smell, At(9, 21, 9, 32), "TestMethod1"));
+
+        [TestMethod]
+        public Task LocalSetToAConstantReported() =>
+            VerifyAsync(Smell, Source("ConstantLocal.cs"),
+                Diag(Smell, At(9, 21, 9, 32), "TestMethod1"));
+
+        [TestMethod]
+        public Task LocalWithoutInitializerReported() =>
+            VerifyAsync(Smell, Source("LocalWithoutInitializer.cs"),
+                Diag(Smell, At(9, 21, 9, 32), "TestMethod1"));
+
+        [TestMethod]
+        public Task SeveralStatementsThatDoNothingReported() =>
+            VerifyAsync(Smell, Source("CombinedBody.cs"),
+                Diag(Smell, At(9, 21, 9, 32), "TestMethod1"));
+
+        // Each of these has a statement that does something (a call, also inside a bare block, or as the initializer of a local), so
+        // none is empty, whatever else is in the body. The helper Compute is not a test method.
+        [TestMethod]
+        public Task BodiesThatDoSomethingNotReported() =>
+            VerifyAsync(Smell, Source("BodiesThatDoSomething.cs"));
+
         [TestMethod]
         public Task NotEmptyTestNotReported() =>
             VerifyAsync(Smell, Source("TestNotEmpty.cs"));
@@ -75,6 +114,19 @@ namespace TestSmells.Test.EmptyTest
         [TestMethod]
         public Task EmptyTestWithCommentFixed() =>
             VerifyFixAsync<EmptyTestCodeFix>(Smell, Source("EmptyTestWithComments.cs"), FixSource("EmptyTestWithCommentsFixed.cs"),
+                Diag(Smell, At(9, 21, 9, 32), "TestMethod1"));
+
+        // The statements that do nothing stay, after the new `throw`: a `return;` in front of it would end the test before it throws, so
+        // the test would still pass. The code fix of a body that has statements formats the whole body (the closing brace kept no
+        // indentation before).
+        [TestMethod]
+        public Task BareReturnFixed() =>
+            VerifyFixAsync<EmptyTestCodeFix>(Smell, Source("BareReturn.cs"), FixSource("BareReturnFixed.cs"),
+                Diag(Smell, At(9, 21, 9, 32), "TestMethod1"));
+
+        [TestMethod]
+        public Task SeveralStatementsThatDoNothingFixed() =>
+            VerifyFixAsync<EmptyTestCodeFix>(Smell, Source("CombinedBody.cs"), FixSource("CombinedBodyFixed.cs"),
                 Diag(Smell, At(9, 21, 9, 32), "TestMethod1"));
 
         // A [DataTestMethod] is a test method like a [TestMethod] (the attribute used to have to be exactly TestMethodAttribute, so
