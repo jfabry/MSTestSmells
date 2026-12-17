@@ -32,5 +32,12 @@ namespace TestSmells.Test.IgnoredTest
         public Task IgnoredTestInListMiddle() =>
             VerifyFixAsync<IgnoredTestCodeFix>(Smell, Source("IgnoredTestInListMiddle.cs"), FixSource("IgnoredTestInListMiddleFixed.cs"),
                 Diag(Smell, At(10, 22, 10, 28), "TestMethod1"));
+
+        // The attribute of the class is reported for each of its tests, and one fix removes it (fix all included).
+        [TestMethod]
+        public Task IgnoredClass() =>
+            VerifyFixAsync<IgnoredTestCodeFix>(Smell, Source("ClassIgnored.cs"), FixSource("ClassIgnoredFixed.cs"),
+                Diag(Smell, At(5, 17, 5, 23), "TestMethod1"),
+                Diag(Smell, At(5, 17, 5, 23), "TestMethod2"));
     }
 }

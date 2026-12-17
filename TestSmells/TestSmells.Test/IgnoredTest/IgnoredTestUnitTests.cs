@@ -41,5 +41,42 @@ namespace TestSmells.Test.IgnoredTest
         public Task IgnoredTestInAbstractBaseClass() =>
             VerifyAsync(Smell, Source("AbstractBase.cs"),
                 Diag(Smell, At(8, 10, 8, 16), "TestMethod1"));
+
+        // An [Ignore] on the class ignores all its tests (IG-01): one diagnostic for each test, at the attribute of the class. The
+        // empty method Helper is not a test.
+        [TestMethod]
+        public Task IgnoredClassReportsEachTest() =>
+            VerifyAsync(Smell, Source("ClassIgnored.cs"),
+                Diag(Smell, At(5, 17, 5, 23), "TestMethod1"),
+                Diag(Smell, At(5, 17, 5, 23), "TestMethod2"));
+
+        // Both the class and a method are [Ignore]d: each attribute is reported for the test it ignores.
+        [TestMethod]
+        public Task IgnoredClassAndIgnoredMethodAreBothReported() =>
+            VerifyAsync(Smell, Source("ClassAndMethodIgnored.cs"),
+                Diag(Smell, At(5, 17, 5, 23), "TestMethod1"),
+                Diag(Smell, At(5, 17, 5, 23), "TestMethod2"),
+                Diag(Smell, At(8, 22, 8, 28), "TestMethod1"));
+
+        // MSTest 3.1.1 skips the tests of a class whose base class is [Ignore]d too (checked by running them: the tests of the base class
+        // and the ones of the derived class), so the attribute on the base class is reported for the tests of both classes.
+        [TestMethod]
+        public Task IgnoredBaseClassReportsTheTestsOfBothClasses() =>
+            VerifyAsync(Smell, Source("IgnoredBaseClass.cs"),
+                Diag(Smell, At(5, 6, 5, 12), "BaseTest"),
+                Diag(Smell, At(5, 6, 5, 12), "OwnTest"));
+
+        // An [Ignore] on the derived [TestClass] also ignores the tests that it inherits (and that are declared in its base class).
+        [TestMethod]
+        public Task IgnoredDerivedClassReportsTheInheritedTests() =>
+            VerifyAsync(Smell, Source("IgnoredDerivedClass.cs"),
+                Diag(Smell, At(14, 17, 14, 23), "BaseTest"),
+                Diag(Smell, At(14, 17, 14, 23), "OwnTest"));
+
+        // MSTest never runs the tests of a concrete class without [TestClass] (nothing derives from it), so its [Ignore] does not ignore
+        // anything.
+        [TestMethod]
+        public Task IgnoredClassThatIsNotATestClassIsNotReported() =>
+            VerifyAsync(Smell, Source("IgnoredClassNotATestClass.cs"));
     }
 }

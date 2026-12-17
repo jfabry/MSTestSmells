@@ -151,6 +151,7 @@ namespace TestSmells.Compendium
             if (ignoreAttr != null)
             {
                 compilationContext.RegisterSymbolAction(IgnoredTestAnalyzer.CheckMethodSymbol(ignoreAttr, testMethods), SymbolKind.Method);
+                compilationContext.RegisterSymbolAction(IgnoredTestAnalyzer.CheckTypeSymbol(ignoreAttr, testMethods), SymbolKind.NamedType);
             }
         }
 

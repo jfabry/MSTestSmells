@@ -123,6 +123,11 @@ namespace TestSmells.Test.GeneralFixture
         public Task TestsOfAnIgnoredClassAreNotComparedWithTheFixture() =>
             VerifyAsync(Smell, Source("IgnoredClass.cs"));
 
+        // MSTest also skips the tests of a class whose base class is [Ignore]d (checked with MSTest 3.1.1 while doing IgnoredTest).
+        [TestMethod]
+        public Task TestsOfAClassWithAnIgnoredBaseClassAreNotComparedWithTheFixture() =>
+            VerifyAsync(Smell, Source("IgnoredBaseClass.cs"));
+
         // The [TestInitialize] method is in a base class (GF-03): the tests of the derived [TestClass] are compared with it, and the
         // report is at the assignment in the base class.
         [TestMethod]

@@ -70,7 +70,7 @@ namespace TestSmells.Compendium.IgnoredTest {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Test method &apos;{0}&apos; has the [Ignore] attribute.
+        ///   Looks up a localized string similar to Test method &apos;{0}&apos; is ignored by an [Ignore] attribute.
         /// </summary>
         internal static string AnalyzerMessageFormat {
             get {

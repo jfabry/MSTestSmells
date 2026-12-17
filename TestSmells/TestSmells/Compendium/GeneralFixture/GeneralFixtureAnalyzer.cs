@@ -39,7 +39,7 @@ namespace TestSmells.Compendium.GeneralFixture
         }
 
         /// <summary>
-        /// Returns the action for a type: for a [TestClass] (that is not [Ignore]d) it finds what the [TestInitialize] methods of the
+        /// Returns the action for a type: for a [TestClass] (that is not [Ignore]d, nor has an [Ignore]d base class) it finds what the [TestInitialize] methods of the
         /// class and of its base classes set up, and reports, for every test declared in the class that is not [Ignore]d, each
         /// assignment of a fixture member that the test does not use, at that assignment (a member assigned twice is reported twice).
         /// A test uses a member when it refers to it, in its own body or in the methods and property accessors it reaches in the
@@ -53,7 +53,11 @@ namespace TestSmells.Compendium.GeneralFixture
             {
                 var classSymbol = (INamedTypeSymbol)context.Symbol;
                 if (!TestUtils.AttributeIsInSymbol(testClassAttr, classSymbol)) { return; }
-                if (IsIgnored(ignoreAttr, classSymbol)) { return; }
+                // MSTest also skips the tests of a class that has an [Ignore]d base class.
+                for (var type = classSymbol; type != null; type = type.BaseType)
+                {
+                    if (IsIgnored(ignoreAttr, type)) { return; }
+                }
 
                 var fixture = new Fixture(context.Compilation, classSymbol, methodFacts);
 
