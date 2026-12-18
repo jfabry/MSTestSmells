@@ -4,7 +4,7 @@ using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Formatting;
-using Microsoft.CodeAnalysis.Simplification;
+using Microsoft.CodeAnalysis.Operations;
 using System.Collections.Immutable;
 using System.Composition;
 using System.Linq;
@@ -32,12 +32,15 @@ namespace TestSmells.ObviousFail
         {
             var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
-            // TODO: ObviousFail the following code with your own analysis, generating a CodeAction for each fix to suggest
             var diagnostic = context.Diagnostics.First();
             var diagnosticSpan = diagnostic.Location.SourceSpan;
 
-            // Find the type declaration identified by the diagnostic.
+            // Find the assertion identified by the diagnostic.
             var invocation = root.FindToken(diagnosticSpan.Start).Parent.AncestorsAndSelf().OfType<InvocationExpressionSyntax>().First();
+
+            // The fix renames the assertion where it is written: Assert.IsTrue, Alias.IsTrue, a qualified name, or IsTrue with a using static.
+            // (Any other expression cannot call a method group in C#, so this is only a guard.)
+            if (!(invocation.Expression is MemberAccessExpressionSyntax) && !(invocation.Expression is IdentifierNameSyntax)) { return; }
 
             // Register a code action that will invoke the fix.
             context.RegisterCodeFix(
@@ -48,20 +51,28 @@ namespace TestSmells.ObviousFail
                 diagnostic);
         }
 
+        /// <summary>
+        /// Turns <c>X.IsTrue(false, ...)</c> into <c>X.Fail(...)</c>: the method name is replaced and the <c>condition</c> argument is
+        /// removed, whatever its position (it can be named and written after the message). Everything else stays as written: the
+        /// receiver (<c>Assert</c>, an alias, a qualified name, or none with a using static) and the comments around the call.
+        /// </summary>
         private async Task<Document> ReplaceWithFail(Document document, InvocationExpressionSyntax assertion, SyntaxNode root, CancellationToken cancellationToken)
         {
+            var semanticModel = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+            var conditionArgument = (semanticModel.GetOperation(assertion, cancellationToken) as IInvocationOperation)?.Arguments
+                .FirstOrDefault(a => a.Parameter?.Name == "condition")?.Value.Syntax
+                .AncestorsAndSelf().OfType<ArgumentSyntax>().FirstOrDefault();
+            if (conditionArgument == null || !assertion.ArgumentList.Arguments.Contains(conditionArgument)) { return document; }
 
+            ExpressionSyntax failMethod = assertion.Expression is MemberAccessExpressionSyntax memberAccess
+                ? (ExpressionSyntax)memberAccess.WithName(IdentifierName("Fail").WithTriviaFrom(memberAccess.Name))
+                : IdentifierName("Fail").WithTriviaFrom(assertion.Expression);
 
-            var newArguments = ArgumentList(SeparatedList(assertion.ArgumentList.Arguments.Skip(1)));//skip the bool argument but leave any comments
-            
-            var failCall = InvocationExpression(
-                    MemberAccessExpression(
-                        SyntaxKind.SimpleMemberAccessExpression,
-                        IdentifierName("Assert"),
-                        IdentifierName("Fail"))).WithArgumentList(newArguments)
-                        .WithAdditionalAnnotations(Simplifier.AddImportsAnnotation, Formatter.Annotation);
-            
+            var newArguments = assertion.ArgumentList.WithArguments(assertion.ArgumentList.Arguments.Remove(conditionArgument))
+                .WithAdditionalAnnotations(Formatter.Annotation);
+
+            var failCall = assertion.WithExpression(failMethod).WithArgumentList(newArguments);
+
             return document.WithSyntaxRoot(root.ReplaceNode(assertion, failCall));
-        }
-    }
+        }    }
 }

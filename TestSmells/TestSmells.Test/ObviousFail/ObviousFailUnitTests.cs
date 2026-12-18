@@ -1,4 +1,5 @@
 ﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Resources;
 using System.Threading.Tasks;
 using static TestSmells.Test.SmellVerifier;
 using ObviousFailCodeFix = TestSmells.ObviousFail.ObviousFailCodeFixProvider;
@@ -65,5 +66,58 @@ namespace TestSmells.Test.ObviousFail
                 Diag(Smell, At(14, 13, 14, 33), "Assert.IsTrue(1 > 2)"),
                 Diag(Smell, At(15, 13, 15, 35), "Assert.IsFalse(!false)"),
                 Diag(Smell, At(16, 13, 16, 36), "Assert.IsTrue(Disabled)"));
+
+        // The message argument is the text of the invocation on one line (OF-01): the CLI writes the message into a tab-separated row,
+        // and a line break would split it. A run of white space between tokens is one space, and a comment is left out.
+        [TestMethod]
+        public Task MultiLineInvocationGivesAOneLineMessage() =>
+            VerifyAsync(Smell, Source("MultiLine.cs"),
+                Diag(Smell, At(11, 13, 12, 25), "Assert.IsTrue(false, \"multi\")"),
+                Diag(Smell, At(13, 13, 14, 29), "Assert.IsFalse(true, \"commented\")"));
+
+        // The fix of a call written over several lines: the removed condition takes the line comment after its comma with it, and
+        // the closing parenthesis is not swallowed by it.
+        [TestMethod]
+        public Task MultiLineAssertionIsFixed() =>
+            VerifyFixAsync<ObviousFailCodeFix>(Smell, Source("MultiLine.cs"), FixSource("MultiLineFixed.cs"),
+                Diag(Smell, At(11, 13, 12, 25), "Assert.IsTrue(false, \"multi\")"),
+                Diag(Smell, At(13, 13, 14, 29), "Assert.IsFalse(true, \"commented\")"));
+
+        // A bool? condition: null is neither true nor false, so IsTrue(null) and IsFalse(null) both fail (MSTest 3.1.1), and the
+        // compiler does not make a constant of (bool?)false, so the constant under the conversion is what counts (OF-02). A bool?
+        // that is not a constant, and one that makes the assertion pass, are not reported.
+        [TestMethod]
+        public Task NullableConditionsAreReported() =>
+            VerifyAsync(Smell, Source("NullableCondition.cs"),
+                Diag(Smell, At(12, 13, 12, 32), "Assert.IsTrue(null)"),
+                Diag(Smell, At(13, 13, 13, 33), "Assert.IsFalse(null)"),
+                Diag(Smell, At(14, 13, 14, 40), "Assert.IsTrue((bool?)false)"),
+                Diag(Smell, At(15, 13, 15, 40), "Assert.IsFalse((bool?)true)"));
+
+        // The fix removes the condition argument, not the first one: the condition can be named, and written after the message (OF-05).
+        [TestMethod]
+        public Task NamedConditionsFixed() =>
+            VerifyFixAsync<ObviousFailCodeFix>(Smell, FixSource("NamedConditions.cs"), FixSource("NamedConditionsFixed.cs"),
+                Diag(Smell, At(11, 13, 11, 62), "Assert.IsTrue(condition: false, message: \"first\")"),
+                Diag(Smell, At(12, 13, 12, 63), "Assert.IsFalse(message: \"second\", condition: true)"),
+                Diag(Smell, At(13, 13, 13, 51), "Assert.IsTrue(false, message: \"third\")"),
+                Diag(Smell, At(14, 13, 14, 99), "Assert.IsTrue(message: \"fourth {0}\", condition: false, parameters: new object[] { 4 })"));
+
+        // The comment above the assertion stays, and so does the one after it (OF-06: the fix replaced the whole invocation with a new
+        // node, which took the leading trivia with it).
+        [TestMethod]
+        public Task LeadingCommentIsKept() =>
+            VerifyFixAsync<ObviousFailCodeFix>(Smell, FixSource("LeadingComment.cs"), FixSource("LeadingCommentFixed.cs"),
+                Diag(Smell, At(12, 13, 12, 33), "Assert.IsTrue(false)"));
+
+        // The assertion is renamed where it is written: through a using static, an alias or a qualified name, with none of the
+        // Assert type imported. The fix used to write Assert.Fail() whatever the code had, which does not compile there (OF-06).
+        [TestMethod]
+        public Task ReceiverIsKept() =>
+            VerifyFixAsync<ObviousFailCodeFix>(Smell, FixSource("ReceiverShapes.cs"), FixSource("ReceiverShapesFixed.cs"),
+                Diag(Smell, At(12, 13, 12, 26), "IsTrue(false)"),
+                Diag(Smell, At(13, 13, 13, 32), "Alias.IsFalse(true)"),
+                Diag(Smell, At(14, 13, 14, 78), "Microsoft.VisualStudio.TestTools.UnitTesting.Assert.IsTrue(false)"));
+
     }
 }

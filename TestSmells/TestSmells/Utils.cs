@@ -6,6 +6,8 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
 
 namespace TestSmells
 {
@@ -170,6 +172,25 @@ namespace TestSmells
         public static bool SymbolEquals(ISymbol s1, ISymbol s2)
         {
             return SymbolEqualityComparer.Default.Equals(s1, s2);
+        }
+
+        /// <summary>
+        /// The source text of <paramref name="node"/> on one line, to put in a diagnostic message: the CLI writes the message into a
+        /// tab-separated row, where a line break (or a tab) would split it, and an editor shows a message on one line anyway. The tokens
+        /// are kept as written; the trivia between two tokens (white space, line breaks, comments) is left out and gives a single space
+        /// where there was any. A line break or a tab inside a token (a verbatim string) is a space too.
+        /// </summary>
+        public static string OneLine(SyntaxNode node)
+        {
+            var text = new StringBuilder();
+            var previousHasTrailingTrivia = false;
+            foreach (var token in node.DescendantTokens())
+            {
+                if (text.Length > 0 && (previousHasTrailingTrivia || token.HasLeadingTrivia)) { text.Append(' '); }
+                text.Append(token.Text);
+                previousHasTrailingTrivia = token.HasTrailingTrivia;
+            }
+            return Regex.Replace(text.ToString().Replace("\t", " "), @"\s*[\r\n]+\s*", " ");
         }
 
         /// <summary>

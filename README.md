@@ -29,7 +29,7 @@ The analyzers target the MSTest 3.x assertion API (`Microsoft.VisualStudio.TestT
 | Redundant Assertion    | The test has an assertion which checks the equality of an object with itself.      |
 | Sleepy Test            | The test uses the sleep() function.                                                |
 | Unknown Test           | The test does not have any assertion.                                              |
-| Obvious Fail           | The test has IsTrue(false) or IsFalse(true) assertions (also as a constant expression).|
+| Obvious Fail           | The test has an `Assert.IsTrue` or `Assert.IsFalse` whose condition is a constant that makes it fail: `IsTrue(false)`, `IsFalse(true)`, also as a constant expression (`IsTrue(1 > 2)`, a `const`), and `null` or `(bool?)false` for a `bool?` condition. Other assertions that always fail (`Assert.AreEqual(1, 2)`) and assertions that always pass (`IsTrue(true)`) are not reported. |
 
 ## Fixed Smells
 | Test smell      | Description                                                                               |
@@ -40,7 +40,7 @@ The analyzers target the MSTest 3.x assertion API (`Microsoft.VisualStudio.TestT
 | Ignored Test           | Remove \[Ignore\] attribute.                                               |
 | Magic Number Test      | Extract local constant.                          |
 | Redundant Assertion    | Remove redundant assertion.      |
-| Obvious Fail           | Replace assertion with Assert.Fail().          |
+| Obvious Fail           | Replace assertion with Assert.Fail(), keeping its message, its other arguments and the comments around it.          |
 
 ## .editorconfig Settings
 Apart from the default warning level of each analyzer, there are 2 additional configurations that can be set:

@@ -59,7 +59,7 @@ namespace TestSmells.Compendium.MagicNumber
                     var argumentSyntax = argument.Syntax.AncestorsAndSelf().OfType<ArgumentSyntax>().FirstOrDefault();
                     if (argumentSyntax is null) { continue; }
 
-                    var diagnostic = Diagnostic.Create(Rule, argumentSyntax.Expression.GetLocation(), properties: TestUtils.MethodNameProperty(context), targetMethod.Name, argumentSyntax.Expression.ToString());
+                    var diagnostic = Diagnostic.Create(Rule, argumentSyntax.Expression.GetLocation(), properties: TestUtils.MethodNameProperty(context), targetMethod.Name, TestUtils.OneLine(argumentSyntax.Expression));
                     context.ReportDiagnostic(diagnostic);
                 }
             };

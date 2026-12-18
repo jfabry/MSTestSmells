@@ -61,7 +61,7 @@ namespace TestSmells.ObviousFail {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Make uppercase.
+        ///   Looks up a localized string similar to Replace assertion with Assert.Fail().
         /// </summary>
         internal static string CodeFixTitle {
             get {

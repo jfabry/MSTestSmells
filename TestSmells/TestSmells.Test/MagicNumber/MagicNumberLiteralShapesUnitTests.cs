@@ -70,5 +70,12 @@ namespace TestSmells.Test.MagicNumber
             VerifyAsync(Smell, Source("NamedArguments.cs"),
                 Diag(Smell, At(12, 39, 12, 40), "AreEqual", "5"),
                 Diag(Smell, At(13, 50, 13, 51), "AreEqual", "5"));
+
+        // The text in the message is on one line, also when the expression is written over several (a line break would split the row
+        // of the CLI report): `5 *` and `2` on two lines make `5 * 2`.
+        [TestMethod]
+        public Task MultiLineExpressionGivesAOneLineMessage() =>
+            VerifyAsync(Smell, Source("MultiLine.cs"),
+                Diag(Smell, At(12, 29, 13, 18), "AreEqual", "5 * 2"));
     }
 }
