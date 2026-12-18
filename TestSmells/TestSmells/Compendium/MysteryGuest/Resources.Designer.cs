@@ -70,7 +70,7 @@ namespace TestSmells.Compendium.MysteryGuest {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Test &apos;{0}&apos; reads data from an external file.
+        ///   Looks up a localized string similar to &apos;{0}&apos; uses an external file or folder.
         /// </summary>
         internal static string AnalyzerMessageFormat {
             get {

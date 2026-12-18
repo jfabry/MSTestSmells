@@ -55,16 +55,7 @@ namespace TestSmells.Compendium.ExceptionHandling
             public bool IsInThrowsExceptionAction(IThrowOperation throwOperation)
             {
                 if (throwsExceptionAssertions.Count == 0) { return false; }
-                for (var operation = throwOperation.Parent; operation != null; operation = operation.Parent)
-                {
-                    if (operation is IAnonymousFunctionOperation
-                        && operation.Parent is IDelegateCreationOperation { Parent: IArgumentOperation { Parent: IInvocationOperation invocation } }
-                        && TestUtils.MethodIsInList(invocation.TargetMethod, throwsExceptionAssertions))
-                    {
-                        return true;
-                    }
-                }
-                return false;
+                return TestUtils.EnclosingActionInvocations(throwOperation, throwsExceptionAssertions).Any();
             }
         }
 

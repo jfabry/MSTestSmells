@@ -25,7 +25,7 @@ The analyzers target the MSTest 3.x assertion API (`Microsoft.VisualStudio.TestT
 | General Fixture        | The setup fixture sets up variables (fields or auto-properties, also in a helper or a base class) that a test does not use. What a test uses includes what its helpers and properties use, and what a variable was set up from (`_sut = new Sut(_mock)` uses `_mock`). Ignored tests are not compared. |
 | Ignored Test           | The test has the \[Ignore\] attribute, or its class or a base class has (which ignores all the tests in it). |
 | Magic Number Test      | The test calls `Assert.AreEqual` or `Assert.AreNotEqual` with a number written out as the expected or the actual value: a numeric literal (also negative, cast or in parentheses) or a constant expression made of literals only (`5 * 2`, `~5`). Not checked: other assertions (`IsTrue(list.Count == 3)`, `AreSame`), other arguments (such as the `delta`), strings, characters and booleans, and numbers that have a name (a constant, `int.MaxValue`, `sizeof(int)`). |
-| Mystery Guest          | The test uses external resources, such as a file or database.                      |
+| Mystery Guest          | The test, or the `[TestInitialize]`/`[ClassInitialize]` setup of its class, uses an external file or folder: it opens or reads a file by its path (`File.ReadAllText`, `File.OpenText`, `new StreamReader(path)`, `new FileStream(path, FileMode.Open)`, ...), lists a folder, or checks that a file or folder exists. Not reported: a method that writes files itself (`File.WriteAllText`, `File.Copy`, `new StreamWriter(path)`, `Directory.CreateDirectory`, ...; a helper that writes is not followed), a read that expects the file to be missing (`Assert.ThrowsException<FileNotFoundException>`), and the files of the `IgnoredFiles` setting. A file that is opened and then read is reported once, where it is opened. Databases and other external resources are not detected. |
 | Redundant Assertion    | The test has an assertion which checks the equality of an object with itself.      |
 | Sleepy Test            | The test uses the sleep() function.                                                |
 | Unknown Test           | The test does not have any assertion.                                              |
@@ -47,7 +47,7 @@ Apart from the default warning level of each analyzer, there are 2 additional co
 ### dotnet_diagnostic.MysteryGuest.IgnoredFiles
 `dotnet_diagnostic.MysteryGuest.IgnoredFiles = file1, file2, etc`
 
-This setting allows for a comma-separated list of filenames to ignore when checking for external files. Specifically, the detector checks if any string literal in the method contains any of the defined ignored files.
+This setting allows for a comma-separated list of filenames to ignore when checking for external files. Specifically, a file access is ignored when a string literal in its path argument (or in the value of the variable that holds the path: its declaration and its assignments in the method) contains one of the entries, without regard to case. Other string literals in the method (an assertion, an attribute) and constants that the method refers to do not count.
 
 ### dotnet_diagnostic.UnknownTest.CustomAssertions
 `dotnet_diagnostic.UnknownTest.CustomAssertions = methodname1, methodname2, etc`

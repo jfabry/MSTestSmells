@@ -18,12 +18,15 @@ namespace TestSmells
     /// than the [TestClass]es that derive from it.</item>
     /// </list>
     /// A concrete class with [TestMethod]s that no [TestClass] derives from is not a test class: MSTest never runs it.
+    /// The setup methods of a test class, the ones with [TestInitialize] or [ClassInitialize], are found too (<see cref="IsSetupMethod"/>).
     /// One instance is made per compilation and is safe to use from concurrent analysis actions.
     /// </summary>
     public sealed class TestMethodFinder
     {
         private readonly INamedTypeSymbol testClassAttr;
         private readonly INamedTypeSymbol testMethodAttr;
+        // [TestInitialize] and [ClassInitialize], the ones that exist in the compilation
+        private readonly INamedTypeSymbol[] setupAttrs;
         // Original definitions of all base types of the [TestClass]es in the compilation; only built when a [TestMethod] turns up
         // in a class that is neither a [TestClass] nor abstract, so most projects never pay for the walk over their types.
         private readonly Lazy<HashSet<INamedTypeSymbol>> baseTypesOfTestClasses;
@@ -32,6 +35,10 @@ namespace TestSmells
         {
             this.testClassAttr = testClassAttr;
             this.testMethodAttr = testMethodAttr;
+            setupAttrs = new[] { "TestInitializeAttribute", "ClassInitializeAttribute" }
+                .Select(name => compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting." + name))
+                .Where(attr => attr != null)
+                .ToArray();
             baseTypesOfTestClasses = new Lazy<HashSet<INamedTypeSymbol>>(() =>
             {
                 var baseTypes = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
@@ -54,7 +61,22 @@ namespace TestSmells
         {
             if (!TestUtils.AttributeIsInSymbol(testMethodAttr, method)) { return false; }
 
-            var type = method.ContainingType;
+            return IsTestClass(method.ContainingType);
+        }
+
+        /// <summary>
+        /// True if the method has the [TestInitialize] or [ClassInitialize] attribute (applied to the method itself) and is declared
+        /// in a test class: the setup that runs for the tests of the class. A setup method of a class that is not run as a test class
+        /// never runs.
+        /// </summary>
+        public bool IsSetupMethod(IMethodSymbol method)
+        {
+            return setupAttrs.Any(attr => TestUtils.AttributeIsInSymbol(attr, method)) && IsTestClass(method.ContainingType);
+        }
+
+        // A [TestClass], a class that a [TestClass] of the compilation derives from, or an abstract class, see the description of the type
+        private bool IsTestClass(INamedTypeSymbol type)
+        {
             if (type is null) { return false; }
 
             return TestUtils.AttributeIsInSymbol(testClassAttr, type)

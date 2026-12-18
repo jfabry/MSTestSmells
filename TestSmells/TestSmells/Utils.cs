@@ -137,7 +137,34 @@ namespace TestSmells
         /// </summary>
         public static T GetOptionsOfFile<T>(OperationAnalysisContext context, ConcurrentDictionary<SyntaxTree, T> cache, Func<AnalyzerConfigOptions, T> read)
         {
-            return cache.GetOrAdd(context.FilterTree, tree => read(context.Options.AnalyzerConfigOptionsProvider.GetOptions(tree)));
+            return GetOptionsOfFile(context.Options, context.FilterTree, cache, read);
+        }
+
+        /// <summary>
+        /// Same as the overload for an operation analysis context, for an analysis that has no such context (an operation block
+        /// action): the options and the syntax tree of the operation are given.
+        /// </summary>
+        public static T GetOptionsOfFile<T>(AnalyzerOptions options, SyntaxTree tree, ConcurrentDictionary<SyntaxTree, T> cache, Func<AnalyzerConfigOptions, T> read)
+        {
+            return cache.GetOrAdd(tree, t => read(options.AnalyzerConfigOptionsProvider.GetOptions(t)));
+        }
+
+        /// <summary>
+        /// The calls, from the innermost out, whose method is in the set and that have the operation inside a lambda that is one of
+        /// their arguments, however deeply nested in that lambda: for the <c>ThrowsException</c> assertions, the ones whose action
+        /// contains the operation.
+        /// </summary>
+        public static IEnumerable<IInvocationOperation> EnclosingActionInvocations(IOperation operation, HashSet<IMethodSymbol> methods)
+        {
+            for (var current = operation.Parent; current != null; current = current.Parent)
+            {
+                if (current is IAnonymousFunctionOperation
+                    && current.Parent is IDelegateCreationOperation { Parent: IArgumentOperation { Parent: IInvocationOperation invocation } }
+                    && MethodIsInList(invocation.TargetMethod, methods))
+                {
+                    yield return invocation;
+                }
+            }
         }
 
         public static bool SymbolEquals(ISymbol s1, ISymbol s2)

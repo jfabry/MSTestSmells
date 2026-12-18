@@ -108,7 +108,13 @@ namespace TestSmells.Compendium
             // We register a Symbol Start Action to filter all test classes and their test methods
             compilationContext.RegisterSymbolStartAction((symbolStartContext) =>
             {
-                if (!testMethods.IsTestMethod((IMethodSymbol)symbolStartContext.Symbol)) { return; }
+                var method = (IMethodSymbol)symbolStartContext.Symbol;
+                if (!testMethods.IsTestMethod(method))
+                {
+                    // The setup of a test class is not a test, but a file that it reads is a Mystery Guest for all the tests: only this smell looks at it
+                    if (testMethods.IsSetupMethod(method)) { MysteryGuestAnalyzer.RegisterAnalysis(symbolStartContext, fileSymbols); }
+                    return;
+                }
 
                 // Empty Test
                 symbolStartContext.RegisterOperationAction(EmptyTestAnalyzer.AnalyzeMethodBodyOperation, OperationKind.MethodBody);
@@ -142,7 +148,7 @@ namespace TestSmells.Compendium
                 symbolStartContext.RegisterOperationBlockAction(EagerTestAnalyzer.AnalyzeMethodBody(allAssertionMethods));
 
                 //MysteryGuest
-                MysteryGuestAnalyzer.RegisterTwoPartAnalysis(symbolStartContext, fileSymbols);
+                MysteryGuestAnalyzer.RegisterAnalysis(symbolStartContext, fileSymbols);
 
             }
             , SymbolKind.Method);
