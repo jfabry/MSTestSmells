@@ -32,9 +32,12 @@ namespace TestSmells.RedundantAssertion
             var diagnostic = context.Diagnostics.First();
             var diagnosticSpan = diagnostic.Location.SourceSpan;
 
-            // Find the type declaration identified by the diagnostic.
+            // Find the assertion identified by the diagnostic.
             var assertion = root.FindToken(diagnosticSpan.Start).Parent.AncestorsAndSelf().OfType<InvocationExpressionSyntax>().First();
-            if (assertion.Parent.IsKind(SyntaxKind.ExpressionStatement))
+
+            // The fix removes the statement, which only works for a statement of a block or of a switch section. The one that is the body of an
+            // if or a loop, or follows a label, has nothing to be removed from (removing it throws).
+            if (assertion.Parent.IsKind(SyntaxKind.ExpressionStatement) && (assertion.Parent.Parent is BlockSyntax || assertion.Parent.Parent is SwitchSectionSyntax))
             {
                 context.RegisterCodeFix(
                 CodeAction.Create(
@@ -48,7 +51,7 @@ namespace TestSmells.RedundantAssertion
 
         private async Task<Document> DeleteAssertionAsync(Document document, SyntaxNode root, ExpressionStatementSyntax assertionStatement, CancellationToken cancellationToken)
         {
-            return document.WithSyntaxRoot(root.RemoveNode(assertionStatement, SyntaxRemoveOptions.KeepNoTrivia));
+            return document.WithSyntaxRoot(root.RemoveNode(assertionStatement, SyntaxRemoveOptions.KeepNoTrivia | SyntaxRemoveOptions.KeepUnbalancedDirectives));
         }
     }
 }

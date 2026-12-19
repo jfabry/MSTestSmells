@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.RedundantAssertion {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Assertions shouldn&apos;t compare an object with itself..
+        ///   Looks up a localized string similar to An assertion whose outcome is known beforehand checks nothing: it compares an object with itself, or tests a constant that always passes..
         /// </summary>
         internal static string AnalyzerDescription {
             get {
@@ -70,7 +70,7 @@ namespace TestSmells.Compendium.RedundantAssertion {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Test method &apos;{0}&apos; calls &apos;{1}&apos; with identical arguments.
+        ///   Looks up a localized string similar to Test method &apos;{0}&apos; calls &apos;{1}&apos; with {2}.
         /// </summary>
         internal static string AnalyzerMessageFormat {
             get {

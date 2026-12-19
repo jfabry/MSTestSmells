@@ -12,7 +12,7 @@ namespace TestSmells
     /// group by, unlike comparing every pair). What is compared is what the code binds to, not how it is written: a reference is its
     /// symbol, so <c>Foo()</c> and <c>this.Foo()</c> match, and so do <c>Math.Abs(x)</c> and <c>System.Math.Abs(x)</c>, but two locals
     /// with the same name in different scopes do not; an expression with a constant value is that value (<c>1 + 2</c> is <c>3</c>); and
-    /// whitespace and comments never matter.
+    /// whitespace, comments and parentheses never matter.
     /// </summary>
     internal sealed class OperationKey
     {
@@ -82,6 +82,8 @@ namespace TestSmells
 
             switch (operation)
             {
+                // parentheses: what they group is in the shape of the tree, so they add nothing to the key
+                case IParenthesizedOperation parenthesized: Append(key, parenthesized.Operand); return;
                 case ILocalReferenceOperation local: key.Append("local("); AppendSymbol(key, local.Local); break;
                 case IParameterReferenceOperation parameter: key.Append("parameter("); AppendSymbol(key, parameter.Parameter); break;
                 case IFieldReferenceOperation field: key.Append("field("); AppendSymbol(key, field.Field); break;

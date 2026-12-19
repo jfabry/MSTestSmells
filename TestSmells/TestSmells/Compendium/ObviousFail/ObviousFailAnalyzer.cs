@@ -55,13 +55,7 @@ namespace TestSmells.Compendium.ObviousFail
                 //the value the compiler computes for the condition, if it is a constant: a bool, or null for a bool? (null is neither true
                 //nor false). (bool?)false is no constant for the compiler, so the conversions are looked through to the constant (not
                 //the ones that call a user-defined operator: what that does with the constant is not known).
-                var value = condition.Value;
-                var constant = value.ConstantValue;
-                while (!constant.HasValue && value is IConversionOperation conversion && conversion.OperatorMethod == null)
-                {
-                    value = conversion.Operand;
-                    constant = value.ConstantValue;
-                }
+                var constant = TestUtils.ConstantValueThroughConversions(condition.Value);
                 if (!constant.HasValue) { return; }
 
                 var expectsTrue = targetMethod.Name == "IsTrue";

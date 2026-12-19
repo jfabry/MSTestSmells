@@ -175,6 +175,22 @@ namespace TestSmells
         }
 
         /// <summary>
+        /// The constant value of <paramref name="operation"/>, looking through the conversions that do not call a user-defined operator:
+        /// the compiler makes no constant of <c>(bool?)false</c>, but the constant under the conversion is what the value is. No value
+        /// (<c>HasValue</c> false) when there is no such constant; a null value is the constant <c>null</c>.
+        /// </summary>
+        public static Optional<object> ConstantValueThroughConversions(IOperation operation)
+        {
+            var constant = operation.ConstantValue;
+            while (!constant.HasValue && operation is IConversionOperation conversion && conversion.OperatorMethod == null)
+            {
+                operation = conversion.Operand;
+                constant = operation.ConstantValue;
+            }
+            return constant;
+        }
+
+        /// <summary>
         /// The source text of <paramref name="node"/> on one line, to put in a diagnostic message: the CLI writes the message into a
         /// tab-separated row, where a line break (or a tab) would split it, and an editor shows a message on one line anyway. The tokens
         /// are kept as written; the trivia between two tokens (white space, line breaks, comments) is left out and gives a single space

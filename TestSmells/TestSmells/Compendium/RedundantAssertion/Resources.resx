@@ -118,11 +118,11 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="AnalyzerDescription" xml:space="preserve">
-    <value>Assertions shouldn't compare an object with itself.</value>
+    <value>An assertion whose outcome is known beforehand checks nothing: it compares an object with itself, or tests a constant that always passes.</value>
     <comment>An optional longer localizable description of the diagnostic.</comment>
   </data>
   <data name="AnalyzerMessageFormat" xml:space="preserve">
-    <value>Test method '{0}' calls '{1}' with identical arguments</value>
+    <value>Test method '{0}' calls '{1}' with {2}</value>
     <comment>The format-able message the diagnostic displays.</comment>
   </data>
   <data name="AnalyzerTitle" xml:space="preserve">

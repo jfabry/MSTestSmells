@@ -1,5 +1,4 @@
 ﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
-using System.Resources;
 using System.Threading.Tasks;
 using static TestSmells.Test.SmellVerifier;
 using ObviousFailCodeFix = TestSmells.ObviousFail.ObviousFailCodeFixProvider;
