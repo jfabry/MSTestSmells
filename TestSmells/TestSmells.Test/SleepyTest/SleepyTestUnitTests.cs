@@ -14,18 +14,69 @@ namespace TestSmells.Test.SleepyTest
         [TestMethod]
         public Task SimpleSleepyTest() =>
             VerifyAsync(Smell, Source("SimpleSleepyTest.cs"),
-                Diag(Smell, At(16, 13, 16, 31), "TestMethod1"));
+                Diag(Smell, At(16, 13, 16, 31), "TestMethod1", "Thread.Sleep"));
 
         [TestMethod]
         public Task TimespanSleepyTest() =>
             VerifyAsync(Smell, Source("TimespanSleepyTest.cs"),
-                Diag(Smell, At(20, 13, 20, 35), "TestMethod1"));
+                Diag(Smell, At(20, 13, 20, 35), "TestMethod1", "Thread.Sleep"));
 
         [TestMethod]
         public Task TestWithoutSleep() =>
             VerifyAsync(Smell, Source("TestWithoutSleep.cs"));
 
-        // SleepyTest needs the Thread type. When the compilation has none (here: System.Threading.Thread.dll is left out of the
+        // Task.Delay is reported as well, awaited or not, with a token, in a lambda. The overloads of Task.Delay that take a
+        // TimeProvider are not: with a fake clock they do not wait for real.
+        [TestMethod]
+        public Task TaskDelay() =>
+            VerifyAsync(Smell, Source("TaskDelay.cs"),
+                Diag(Smell, At(14, 19, 14, 32), "Awaited", "Task.Delay"),
+                Diag(Smell, At(20, 13, 20, 53), "Waited", "Task.Delay"),
+                Diag(Smell, At(26, 19, 26, 56), "WithACancellationToken", "Task.Delay"),
+                Diag(Smell, At(32, 46, 32, 59), "InALambda", "Task.Delay"));
+
+        [TestMethod]
+        public Task TaskDelayWithATimeProviderIsNotReported() =>
+            VerifyAsync(Smell, Source("TaskDelayWithATimeProvider.cs"));
+
+        // Where the call is does not matter: in a lambda, in a local function, qualified, or through a using static
+        [TestMethod]
+        public Task ShapesOfTheCall() =>
+            VerifyAsync(Smell, Source("Shapes.cs"),
+                Diag(Smell, At(15, 34, 15, 66), "InALambdaAndALocalFunction", "Thread.Sleep"),
+                Diag(Smell, At(16, 28, 16, 60), "InALambdaAndALocalFunction", "Thread.Sleep"),
+                Diag(Smell, At(24, 13, 24, 21), "UsingStaticSleep", "Thread.Sleep"),
+                Diag(Smell, At(30, 19, 30, 27), "UsingStaticDelay", "Task.Delay"));
+
+        // What waits for a condition or an event is the cure for a sleep, not the smell
+        [TestMethod]
+        public Task OtherWaitsAreNotReported() =>
+            VerifyAsync(Smell, Source("OtherWaits.cs"));
+
+        // A sleep in [TestInitialize], [TestCleanup] or [ClassCleanup] is not reported (they are not tests; the maintainer's choice, SL-02):
+        // only the sleep of the test method is
+        [TestMethod]
+        public Task SetupAndCleanupAreNotAnalyzed() =>
+            VerifyAsync(Smell, Source("SetupAndCleanup.cs"),
+                Diag(Smell, At(31, 13, 31, 28), "Test", "Thread.Sleep"));
+
+        // Known limit (SL-02, decided with the maintainer): the sleep in a helper that a test calls is not seen
+        [TestMethod]
+        public Task ASleepInAHelperIsNotSeen() =>
+            VerifyAsync(Smell, Source("HelperIsNotFollowed.cs"));
+
+        // SleepyTest looks up Thread.Sleep and Task.Delay on their own. When the compilation has no Thread (here: System.Threading.Thread.dll
+        // is left out of the references), Task.Delay is still reported, and the other smells keep working: they used to be switched off
+        // with it, silently. EmptyTest is the probe.
+        [TestMethod]
+        public Task TaskDelayStillWorksWithoutThread() =>
+            VerifyWithoutAssemblyAsync(Smell, Source("TaskDelay.cs"), "System.Threading.Thread",
+                Diag(Smell, At(14, 19, 14, 32), "Awaited", "Task.Delay"),
+                Diag(Smell, At(20, 13, 20, 53), "Waited", "Task.Delay"),
+                Diag(Smell, At(26, 19, 26, 56), "WithACancellationToken", "Task.Delay"),
+                Diag(Smell, At(32, 46, 32, 59), "InALambda", "Task.Delay"));
+
+        // SleepyTest needs the Thread type for Thread.Sleep. When the compilation has none (here: System.Threading.Thread.dll is left out of the
         // references), only SleepyTest stops, the other smells keep working: they used to be switched off with it, silently.
         // EmptyTest is the probe.
         [TestMethod]

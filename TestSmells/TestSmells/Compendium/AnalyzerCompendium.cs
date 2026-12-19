@@ -68,8 +68,8 @@ namespace TestSmells.Compendium
         /// <summary>
         /// Runs once per compilation: looks up the MSTest and System symbols the smells need and registers the smells.
         /// GeneralFixture, which works per test class, is registered as soon as the TestClass and TestMethod attributes are found, and
-        /// so are the other smells, except that IgnoredTest needs the Ignore attribute and SleepyTest Thread.Sleep: a smell whose
-        /// symbols are missing is left out on its own. Most of them hang off one symbol-start
+        /// so are the other smells, except that IgnoredTest needs the Ignore attribute and SleepyTest Thread.Sleep or Task.Delay: a smell
+        /// whose symbols are missing is left out on its own. Most of them hang off one symbol-start
         /// action that keeps only the test methods (<see cref="TestMethodFinder"/>: the [TestMethod]s of [TestClass]es, also when they
         /// are declared in a base class); IgnoredTest is a plain symbol action. Nothing is registered when the project does not
         /// reference MSTest.
@@ -89,13 +89,10 @@ namespace TestSmells.Compendium
             // General Fixture works per test class, not per test method, so it has its own registration.
             GeneralFixtureAnalyzer.RegisterClassAnalysis(compilationContext, testClassAttr, testMethodAttr);
 
-            // Ignored Test needs the Ignore attribute and Sleepy Test needs Thread.Sleep. A smell whose symbols are missing is left
-            // out on its own, the others do not depend on it. Thread is looked up by all its definitions, because it can be defined in
-            // more than one assembly (a project that references an old contract package next to the framework), and then
-            // GetTypeByMetadataName gives null.
+            // Ignored Test needs the Ignore attribute and Sleepy Test needs Thread.Sleep or Task.Delay. A smell whose symbols are missing
+            // is left out on its own, the others do not depend on it.
             var ignoreAttr = compilationContext.Compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.IgnoreAttribute");
-            var threadSleep = compilationContext.Compilation.GetTypesByMetadataName("System.Threading.Thread")
-                .SelectMany(thread => thread.GetMembers("Sleep")).OfType<IMethodSymbol>().ToList();
+            var sleepyTestWaits = SleepyTestAnalyzer.RelevantMethods(compilationContext.Compilation);
 
             var allAssertionMethods = TestUtils.GetAssertionMethodSymbols(compilationContext.Compilation);
             var magicNumberAssertions = MagicNumberAnalyzer.RelevantAssertions(compilationContext.Compilation);
@@ -124,9 +121,9 @@ namespace TestSmells.Compendium
                 //Conditional Test
                 ConditionalTestAnalyzer.RegisterOperationActions(symbolStartContext);
                 //Sleepy Test
-                if (threadSleep.Count > 0)
+                if (sleepyTestWaits.Count > 0)
                 {
-                    symbolStartContext.RegisterOperationAction(SleepyTestAnalyzer.AnalyzeInvocation(threadSleep), OperationKind.Invocation);
+                    symbolStartContext.RegisterOperationAction(SleepyTestAnalyzer.AnalyzeInvocation(sleepyTestWaits), OperationKind.Invocation);
                 }
 
 

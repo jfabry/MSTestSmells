@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.SleepyTest {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Tests should not use Thread.Sleep..
+        ///   Looks up a localized string similar to Tests should not wait for a fixed amount of time with Thread.Sleep or Task.Delay..
         /// </summary>
         internal static string AnalyzerDescription {
             get {
@@ -70,7 +70,7 @@ namespace TestSmells.Compendium.SleepyTest {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Test method &apos;{0}&apos; calls Thread.Sleep.
+        ///   Looks up a localized string similar to Test method &apos;{0}&apos; calls {1}.
         /// </summary>
         internal static string AnalyzerMessageFormat {
             get {
