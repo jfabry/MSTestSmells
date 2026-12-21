@@ -36,35 +36,27 @@ namespace TestSmells.Test.RedundantAssertion
             VerifyAsync(Smell, Source("Contains.cs"),
                 Diag(Smell, At(13, 13, 13, 40), "TestMethod1", "Contains", "identical arguments"));
 
-        [TestMethod]
-        public Task AreNotEqual() =>
-            VerifyAsync(Smell, Source("AreNotEqual.cs"),
-                Diag(Smell, At(13, 13, 13, 37), "TestMethod1", "AreNotEqual", "identical arguments"));
 
         [TestMethod]
         public Task IsSubsetOf() =>
             VerifyAsync(Smell, Source("IsSubsetOf.cs"),
                 Diag(Smell, At(13, 13, 13, 46), "TestMethod1", "IsSubsetOf", "identical arguments"));
 
-        // The other comparisons, each with the same variable twice: the ones of CollectionAssert and StringAssert, AreSame and AreNotSame, the
+        // The other comparisons that pass, each with the same variable twice: the ones of CollectionAssert and StringAssert, AreSame, the
         // overloads with a delta or ignoreCase and with a message. TestMethod2 has none that is redundant (equal in value but not the same
-        // argument, calls, `++`, a new Guid).
+        // argument, calls, `++`, a new Guid). The ones that fail with the same value twice (AreNotEqual and the like) are ObviousFail's.
         [TestMethod]
         public Task EveryComparisonIsChecked() =>
             VerifyAsync(Smell, Source("Comparisons.cs"),
-                Diag(Smell, At(17, 13, 17, 49), "TestMethod1", "IsNotSubsetOf", "identical arguments"),
-                Diag(Smell, At(18, 13, 18, 49), "TestMethod1", "AreEquivalent", "identical arguments"),
-                Diag(Smell, At(19, 13, 19, 52), "TestMethod1", "AreNotEquivalent", "identical arguments"),
-                Diag(Smell, At(20, 13, 20, 44), "TestMethod1", "AreEqual", "identical arguments"),
-                Diag(Smell, At(21, 13, 21, 47), "TestMethod1", "AreNotEqual", "identical arguments"),
-                Diag(Smell, At(22, 13, 22, 42), "TestMethod1", "StartsWith", "identical arguments"),
-                Diag(Smell, At(23, 13, 23, 40), "TestMethod1", "EndsWith", "identical arguments"),
-                Diag(Smell, At(24, 13, 24, 33), "TestMethod1", "AreSame", "identical arguments"),
-                Diag(Smell, At(25, 13, 25, 36), "TestMethod1", "AreNotSame", "identical arguments"),
-                Diag(Smell, At(26, 13, 26, 43), "TestMethod1", "AreEqual", "identical arguments"),
-                Diag(Smell, At(27, 13, 27, 40), "TestMethod1", "AreEqual", "identical arguments"),
-                Diag(Smell, At(28, 13, 28, 39), "TestMethod1", "AreEqual", "identical arguments"),
-                Diag(Smell, At(29, 13, 29, 45), "TestMethod1", "AreEqual", "identical arguments"));
+                Diag(Smell, At(17, 13, 17, 49), "TestMethod1", "AreEquivalent", "identical arguments"),
+                Diag(Smell, At(18, 13, 18, 44), "TestMethod1", "AreEqual", "identical arguments"),
+                Diag(Smell, At(19, 13, 19, 42), "TestMethod1", "StartsWith", "identical arguments"),
+                Diag(Smell, At(20, 13, 20, 40), "TestMethod1", "EndsWith", "identical arguments"),
+                Diag(Smell, At(21, 13, 21, 33), "TestMethod1", "AreSame", "identical arguments"),
+                Diag(Smell, At(22, 13, 22, 43), "TestMethod1", "AreEqual", "identical arguments"),
+                Diag(Smell, At(23, 13, 23, 40), "TestMethod1", "AreEqual", "identical arguments"),
+                Diag(Smell, At(24, 13, 24, 39), "TestMethod1", "AreEqual", "identical arguments"),
+                Diag(Smell, At(25, 13, 25, 45), "TestMethod1", "AreEqual", "identical arguments"));
 
         // As in DuplicateAssert: arguments that differ only in the body of a block lambda run different code, so they are not redundant.
         [TestMethod]
@@ -110,6 +102,25 @@ namespace TestSmells.Test.RedundantAssertion
                 Diag(Smell, At(23, 13, 23, 32), "TestMethod1", "IsNull", "a constant that always passes"),
                 Diag(Smell, At(24, 13, 24, 40), "TestMethod1", "IsNull", "a constant that always passes"),
                 Diag(Smell, At(25, 13, 25, 43), "TestMethod1", "IsNull", "a constant that always passes"));
+
+        // What is not redundant for certain is not reported (the fix removes the assertion, so a failing one would pass): AreSame of a
+        // value type fails (ObviousFail's), and it is AreNotSame that passes, because each argument is boxed into a new object; a Nullable and an
+        // unconstrained type parameter can be either; a null fails the StringAssert methods and CollectionAssert.IsSubsetOf; and a NaN or a
+        // negative delta makes AreEqual fail. TestMethod1 has the ones that pass (also with a delta that is not negative, for values that
+        // are no NaN), TestMethod2 the ones that are left out.
+        [TestMethod]
+        public Task AssertionsThatCanFailAreNotRedundant() =>
+            VerifyAsync(Smell, Source("BoxedNullsAndDeltas.cs"),
+                Diag(Smell, At(15, 13, 15, 36), "TestMethod1", "AreNotSame", "identical arguments"),
+                Diag(Smell, At(16, 13, 16, 36), "TestMethod1", "AreNotSame", "identical arguments"),
+                Diag(Smell, At(17, 13, 17, 56), "TestMethod1", "AreEqual", "identical arguments"),
+                Diag(Smell, At(18, 13, 18, 50), "TestMethod1", "AreEqual", "identical arguments"),
+                Diag(Smell, At(19, 13, 19, 55), "TestMethod1", "AreEquivalent", "identical arguments"),
+                Diag(Smell, At(20, 13, 20, 41), "TestMethod1", "AreEqual", "identical arguments"),
+                Diag(Smell, At(21, 13, 21, 46), "TestMethod1", "AreEqual", "identical arguments"),
+                Diag(Smell, At(22, 13, 22, 38), "TestMethod1", "AreEqual", "identical arguments"),
+                Diag(Smell, At(23, 13, 23, 46), "TestMethod1", "AreEqual", "identical arguments"),
+                Diag(Smell, At(24, 51, 24, 74), "TestMethod1", "AreNotSame", "identical arguments"));
 
         // A constant that makes the assertion fail is ObviousFail's, not this smell's, and IsNotNull is not looked at.
         [TestMethod]

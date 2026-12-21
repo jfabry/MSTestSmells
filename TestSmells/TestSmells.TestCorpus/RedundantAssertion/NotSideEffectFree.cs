@@ -22,11 +22,11 @@ namespace Corpus
             var i = 0;
             var list = new List<int> { 1 };
             Assert.AreEqual(new RedundantAssertion_NotSideEffectFree_Pt(1, 2), new RedundantAssertion_NotSideEffectFree_Pt(1, 2));
-            Assert.AreNotEqual(Guid.NewGuid(), Guid.NewGuid());
+            Assert.AreEqual(Guid.NewGuid(), Guid.NewGuid());
             Assert.AreSame(RedundantAssertion_NotSideEffectFree_Singleton.Instance, RedundantAssertion_NotSideEffectFree_Singleton.Instance);
-            Assert.AreNotEqual(i++, i++);
-            Assert.AreNotSame(new object(), new object());
-            Assert.AreNotSame(Make(), Make());
+            Assert.AreEqual(i++, i++);
+            Assert.AreSame(new object(), new object());
+            Assert.AreSame(Make(), Make());
             Assert.AreEqual(list.ToArray().Length, list.ToArray().Length);
             Assert.AreEqual(list.Count, list.Count);
             Assert.AreEqual(list[0], list[0]);

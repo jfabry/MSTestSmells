@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.ObviousFail {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to An Assert.IsTrue or Assert.IsFalse whose condition is a constant that makes it fail (IsTrue(false), IsFalse(true)) can only fail. Use Assert.Fail() instead..
+        ///   Looks up a localized string similar to An assertion that can only fail: an Assert.IsTrue or Assert.IsFalse whose condition is a constant that makes it fail (IsTrue(false), IsFalse(true)), an AreNotEqual, AreNotSame, AreNotEquivalent or IsNotSubsetOf that is given the same value twice (AreNotEqual(x, x)), or an AreSame of a value of a value type (AreSame(i, i): each argument is a new box). Use Assert.Fail() instead..
         /// </summary>
         internal static string AnalyzerDescription {
             get {

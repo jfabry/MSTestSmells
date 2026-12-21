@@ -21,10 +21,12 @@ namespace TestSmells.Compendium.RedundantAssertion
 
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(DiagnosticId, Title, MessageFormat, Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, description: Description);
 
+        // The assertions that pass when they are given the same value twice (see ComparisonAlwaysPasses for the cases where they do not).
+        // The ones that fail then (AreNotEqual, AreNotEquivalent and IsNotSubsetOf) are ObviousFail's, and so are AreSame of a value of a
+        // value type and AreNotSame of anything else.
         private static readonly string[] SmellSpecificAssertionMethodNames = {
             //Assert
             "AreEqual",//expected, actual
-            "AreNotEqual",//notExpected, actual
             "AreNotSame",//notExpected, actual
             "AreSame",//expected, actual
             "IsTrue",//condition
@@ -33,9 +35,6 @@ namespace TestSmells.Compendium.RedundantAssertion
             //CollectionAssert
             "AreEqual",//expected, actual
             "AreEquivalent",//expected, actual
-            "AreNotEqual",//notExpected, actual
-            "AreNotEquivalent",//expected, actual
-            "IsNotSubsetOf",//subset, superset
             "IsSubsetOf",//subset, superset
             //StringAssert
             "Contains",//value, substring
@@ -59,10 +58,10 @@ namespace TestSmells.Compendium.RedundantAssertion
         private const string ConstantThatPasses = "a constant that always passes";
 
         /// <summary>
-        /// The assertions that compare two values: AreEqual, AreNotEqual, AreSame, AreNotSame, AreEquivalent, AreNotEquivalent,
-        /// IsSubsetOf, IsNotSubsetOf, Contains, StartsWith and EndsWith, and the ones that check a constant: IsTrue, IsFalse and
-        /// IsNull. <c>CollectionAssert.Contains</c> is matched too, but its parameters are not among the compared ones (ArgNames), so
-        /// it is never reported.
+        /// The assertions that pass when they compare a value with itself: AreEqual, AreSame, AreNotSame, AreEquivalent, IsSubsetOf,
+        /// Contains, StartsWith and EndsWith, and the ones that check a constant: IsTrue, IsFalse and IsNull.
+        /// <c>CollectionAssert.Contains</c> is matched too, but its parameters are not among the compared ones (ArgNames), so it is
+        /// never reported.
         /// </summary>
         internal static HashSet<IMethodSymbol> RelevantAssertions(Compilation compilation)
         {
@@ -71,11 +70,12 @@ namespace TestSmells.Compendium.RedundantAssertion
 
 
         /// <summary>
-        /// Returns an action that reports an assertion whose outcome is known beforehand: a comparison whose two compared arguments
-        /// (expected and actual, subset and superset, value and substring, ...) are the same value, such as <c>Assert.AreEqual(x, x)</c>
-        /// (see <see cref="AreTheSameValue"/>); <c>IsTrue</c> or <c>IsFalse</c> with a constant condition that makes it pass
-        /// (<c>IsTrue(true)</c>, <c>IsFalse(1 &gt; 2)</c>); and <c>IsNull</c> of a constant null. The opposite constants, that make the
-        /// assertion fail, are ObviousFail's.
+        /// Returns an action that reports an assertion that can only pass: a comparison whose two compared arguments (expected and
+        /// actual, subset and superset, value and substring) are the same value, such as <c>Assert.AreEqual(x, x)</c>
+        /// (see <see cref="TestUtils.ComparedArgumentsAreTheSameValue"/>); <c>IsTrue</c> or <c>IsFalse</c> with a constant condition
+        /// that makes it pass (<c>IsTrue(true)</c>, <c>IsFalse(1 &gt; 2)</c>); and <c>IsNull</c> of a constant null. Some of what can
+        /// only fail is ObviousFail's: the opposite constants, and the comparisons that want two different values
+        /// (<c>AreNotEqual(x, x)</c>); the rest (<c>AreEqual(1, 2)</c>, <c>IsNull("x")</c>) is nobody's.
         /// </summary>
         internal static Action<OperationAnalysisContext> AnalyzeInvocations(HashSet<IMethodSymbol> assertionSymbols)
         {
@@ -96,7 +96,7 @@ namespace TestSmells.Compendium.RedundantAssertion
                         arguments = ValueIsNullConstant(invocation) ? ConstantThatPasses : null;
                         break;
                     default:
-                        arguments = AreTheSameValue(invocation) ? IdenticalArguments : null;
+                        arguments = ComparisonAlwaysPasses(invocation) ? IdenticalArguments : null;
                         break;
                 }
 
@@ -121,6 +121,37 @@ namespace TestSmells.Compendium.RedundantAssertion
             return constant.HasValue && constant.Value is bool value && value == (invocation.TargetMethod.Name == "IsTrue");
         }
 
+        /// <summary>
+        /// The two compared arguments are the same value (<see cref="TestUtils.ComparedArgumentsAreTheSameValue"/>) and that makes the
+        /// assertion pass, which is not so for every comparison:
+        /// <c>AreSame(o, o)</c> passes for a reference, but each argument of a value type is boxed into a new object, so <c>AreSame(i, i)</c>
+        /// fails (ObviousFail's) and it is <c>AreNotSame(i, i)</c> that passes; a <c>Nullable</c> or an unconstrained type parameter can
+        /// be either (a null <c>int?</c> boxes to null, which is the same reference as null), so neither is reported.
+        /// <c>StringAssert.Contains</c>, <c>StartsWith</c>, <c>EndsWith</c> and <c>CollectionAssert.IsSubsetOf</c> fail for a null value
+        /// (checked on MSTest 3.1.1; <c>AreEqual</c> and <c>AreEquivalent</c> of two nulls pass), so a constant null is not reported either (a
+        /// variable that happens to be null is not seen).
+        /// </summary>
+        private static bool ComparisonAlwaysPasses(IInvocationOperation invocation)
+        {
+            if (!TestUtils.ComparedArgumentsAreTheSameValue(invocation, ArgNames)) { return false; }
+
+            var value = invocation.Arguments.First(a => ArgNames.Contains(a.Parameter?.Name)).Value;
+            switch (invocation.TargetMethod.Name)
+            {
+                case "AreSame": return TestUtils.IsReferenceOrNull(value);
+                case "AreNotSame": return TestUtils.IsBoxedValue(value);
+                case "Contains":
+                case "StartsWith":
+                case "EndsWith":
+                case "IsSubsetOf":
+                    {
+                        var constant = TestUtils.ConstantValueThroughConversions(value);
+                        return !(constant.HasValue && constant.Value == null);
+                    }
+                default: return true;
+            }
+        }
+
         /// <summary><c>IsNull(null)</c>: the <c>value</c> is a constant null.</summary>
         private static bool ValueIsNullConstant(IInvocationOperation invocation)
         {
@@ -131,54 +162,5 @@ namespace TestSmells.Compendium.RedundantAssertion
             return constant.HasValue && constant.Value == null;
         }
 
-        /// <summary>
-        /// The two compared arguments pass the same value: the same expression, as the code binds it (<see cref="OperationKey"/>:
-        /// <c>f</c> is <c>this.f</c>, <c>x</c> is <c>(object)x</c>, <c>1</c> is <c>2 - 1</c>, argument names, whitespace, comments and
-        /// parentheses do not matter), <b>and</b> evaluating it twice cannot give two things (<see cref="IsSideEffectFree"/>).
-        /// </summary>
-        private static bool AreTheSameValue(IInvocationOperation invocation)
-        {
-            var compared = invocation.Arguments.Where(arg => ArgNames.Contains(arg.Parameter?.Name)).ToArray();
-            if (compared.Length != 2) { return false; }
-            if (!IsSideEffectFree(compared[0].Value)) { return false; }
-
-            var key = new OperationKey();
-            return key.Of(compared[0].Value) == key.Of(compared[1].Value);
-        }
-
-        /// <summary>
-        /// An expression that reads the same thing every time it is evaluated, and creates nothing: a constant, a local, a parameter, a
-        /// field, <c>this</c>, <c>typeof</c>, <c>default</c>, an array element, and the built-in conversions and operators over those.
-        /// Not a call (<c>Guid.NewGuid()</c>, <c>a.ToArray()</c>, <c>Fac.Create()</c>), an object or array creation (<c>new Pt(1, 2)</c>
-        /// twice are two objects: the equality test), <c>i++</c>, an interpolated or concatenated string (a new string), a user-defined
-        /// operator, or a property or indexer: a getter can run any code (<c>Singleton.Instance</c> twice is the test that it is always
-        /// the same one), and a property is not told from a stored value.
-        /// </summary>
-        private static bool IsSideEffectFree(IOperation operation)
-        {
-            if (operation == null) { return true; }//no instance for a static member
-            if (operation.ConstantValue.HasValue) { return true; }
-
-            switch (operation)
-            {
-                case ILocalReferenceOperation _:
-                case IParameterReferenceOperation _:
-                case IInstanceReferenceOperation _:
-                case ITypeOfOperation _:
-                case IDefaultValueOperation _:
-                    return true;
-                case IFieldReferenceOperation field: return IsSideEffectFree(field.Instance);
-                case IParenthesizedOperation parenthesized: return IsSideEffectFree(parenthesized.Operand);
-                case IConversionOperation conversion: return conversion.OperatorMethod == null && IsSideEffectFree(conversion.Operand);
-                case IUnaryOperation unary: return unary.OperatorMethod == null && IsSideEffectFree(unary.Operand);
-                case IBinaryOperation binary:
-                    return binary.OperatorMethod == null && binary.Type.SpecialType != SpecialType.System_String
-                        && IsSideEffectFree(binary.LeftOperand) && IsSideEffectFree(binary.RightOperand);
-                case IConditionalOperation conditional:
-                    return IsSideEffectFree(conditional.Condition) && IsSideEffectFree(conditional.WhenTrue) && IsSideEffectFree(conditional.WhenFalse);
-                case ICoalesceOperation coalesce: return IsSideEffectFree(coalesce.Value) && IsSideEffectFree(coalesce.WhenNull);
-                case IArrayElementReferenceOperation element: return IsSideEffectFree(element.ArrayReference) && element.Indices.All(IsSideEffectFree);
-                default: return false;
-            }
-        }    }
+    }
 }

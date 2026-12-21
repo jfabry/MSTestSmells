@@ -14,15 +14,11 @@ namespace Corpus
             var a = new List<int>();
             var o = new object();
             var s = "text";
-            CollectionAssert.IsNotSubsetOf(a, a);
             CollectionAssert.AreEquivalent(a, a);
-            CollectionAssert.AreNotEquivalent(a, a);
             CollectionAssert.AreEqual(a, a);
-            CollectionAssert.AreNotEqual(a, a);
             StringAssert.StartsWith(s, s);
             StringAssert.EndsWith(s, s);
             Assert.AreSame(o, o);
-            Assert.AreNotSame(o, o);
             Assert.AreEqual(1.0, 1.0, 0.1);
             Assert.AreEqual(s, s, true);
             Assert.AreEqual(this.f, f);

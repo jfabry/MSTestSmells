@@ -102,6 +102,79 @@ namespace TestSmells.Test.ObviousFail
                 Diag(Smell, At(13, 13, 13, 51), "Assert.IsTrue(false, message: \"third\")"),
                 Diag(Smell, At(14, 13, 14, 99), "Assert.IsTrue(message: \"fourth {0}\", condition: false, parameters: new object[] { 4 })"));
 
+        // An assertion that wants two different values (AreNotEqual, AreNotSame, AreNotEquivalent, IsNotSubsetOf) and is given the same one
+        // twice can only fail. It used to be RedundantAssertion's, whose fix removed it, which turned a test that fails into one that
+        // passes.
+        [TestMethod]
+        public Task AreNotEqual() =>
+            VerifyAsync(Smell, Source("AreNotEqual.cs"),
+                Diag(Smell, At(13, 13, 13, 37), "Assert.AreNotEqual(a, a)"));
+
+        // The same value is a variable, a field (`f` is `this.f`), a constant, named or not, with a delta, `ignoreCase` or a message.
+        // TestMethod2 has none that can only fail: other values, a call, a creation, `f++`, a property, a new Guid, and the values of a
+        // value type, that AreNotSame boxes into a new object for each argument (so `AreNotSame(i, i)` passes).
+        [TestMethod]
+        public Task AValueComparedWithItselfByANotAssertionIsReported() =>
+            VerifyAsync(Smell, Source("IdenticalArguments.cs"),
+                Diag(Smell, At(18, 13, 18, 49), "CollectionAssert.IsNotSubsetOf(a, a)"),
+                Diag(Smell, At(19, 13, 19, 52), "CollectionAssert.AreNotEquivalent(a, a)"),
+                Diag(Smell, At(20, 13, 20, 47), "CollectionAssert.AreNotEqual(a, a)"),
+                Diag(Smell, At(21, 13, 21, 36), "Assert.AreNotSame(o, o)"),
+                Diag(Smell, At(22, 13, 22, 36), "Assert.AreNotSame(s, s)"),
+                Diag(Smell, At(23, 13, 23, 46), "Assert.AreNotEqual(1.0, 1.0, 0.1)"),
+                Diag(Smell, At(24, 13, 24, 43), "Assert.AreNotEqual(s, s, true)"),
+                Diag(Smell, At(25, 13, 25, 42), "Assert.AreNotEqual(this.f, f)"),
+                Diag(Smell, At(26, 13, 26, 48), "Assert.AreNotEqual(f, f, \"message\")"),
+                Diag(Smell, At(27, 13, 27, 58), "Assert.AreNotEqual(notExpected: a, actual: a)"));
+
+        // AreSame of a value of a value type fails (each argument is boxed into a new object), and so does AreNotEqual with a delta that is
+        // not negative, for values that are no NaN (a constant). TestMethod2 has the ones that are left out because they can pass: AreSame of
+        // a reference, a Nullable or a type parameter without a constraint, and the deltas that are negative, not a constant, or given with
+        // a double or a float that can be a NaN.
+        [TestMethod]
+        public Task AreSameOfAValueTypeAndDeltaOverloadsAreChecked() =>
+            VerifyAsync(Smell, Source("BoxedValuesAndDeltas.cs"),
+                Diag(Smell, At(15, 13, 15, 33), "Assert.AreSame(i, i)"),
+                Diag(Smell, At(16, 13, 16, 33), "Assert.AreSame(1, 1)"),
+                Diag(Smell, At(17, 13, 17, 51), "Assert.AreSame(1, 1, \"with a message\")"),
+                Diag(Smell, At(18, 13, 18, 44), "Assert.AreNotEqual(1.0, 1.0, 0)"),
+                Diag(Smell, At(19, 13, 19, 49), "Assert.AreNotEqual(1.5f, 1.5f, 0.1f)"),
+                Diag(Smell, At(20, 13, 20, 41), "Assert.AreNotEqual(l, l, 1L)"),
+                Diag(Smell, At(21, 13, 21, 49), "Assert.AreNotEqual(1.5m, 1.5m, 0.1m)"),
+                Diag(Smell, At(22, 51, 22, 71), "Assert.AreSame(t, t)"));
+
+        // The fix removes the compared values and whatever else the overload takes but the message and its format arguments, wherever they
+        // are written, and a CollectionAssert becomes Assert, which has the Fail.
+        [TestMethod]
+        public Task NotAssertionsAreFixed() =>
+            VerifyFixAsync<ObviousFailCodeFix>(Smell, FixSource("NotAssertions.cs"), FixSource("NotAssertionsFixed.cs"),
+                Diag(Smell, At(14, 13, 14, 37), "Assert.AreNotEqual(a, a)"),
+                Diag(Smell, At(15, 13, 15, 55), "Assert.AreNotEqual(a, a, \"with a message\")"),
+                Diag(Smell, At(16, 13, 16, 68), "Assert.AreNotEqual(1.0, 1.0, 0.1, \"{0} and a delta\", 1)"),
+                Diag(Smell, At(17, 13, 17, 75), "Assert.AreNotSame(message: \"named\", actual: o, notExpected: o)"),
+                Diag(Smell, At(18, 13, 18, 42), "Assert.AreNotEqual<int>(1, 1)"),
+                Diag(Smell, At(19, 13, 19, 47), "CollectionAssert.AreNotEqual(a, a)"),
+                Diag(Smell, At(20, 13, 20, 63), "CollectionAssert.IsNotSubsetOf(a, a, \"collection\")"),
+                Diag(Smell, At(21, 13, 21, 97), "Microsoft.VisualStudio.TestTools.UnitTesting.CollectionAssert.AreNotEquivalent(a, a)"),
+                Diag(Smell, At(22, 13, 22, 42), "Assert.AreSame(1, 1, \"boxed\")"));
+
+        // An Assert that is called through a using static or an alias keeps its receiver.
+        [TestMethod]
+        public Task NotAssertionsKeepTheirReceiver() =>
+            VerifyFixAsync<ObviousFailCodeFix>(Smell, FixSource("NotAssertionReceivers.cs"), FixSource("NotAssertionReceiversFixed.cs"),
+                Diag(Smell, At(13, 13, 13, 30), "AreNotEqual(o, o)"),
+                Diag(Smell, At(14, 13, 14, 44), "Alias.AreNotSame(o, o, \"alias\")"),
+                Diag(Smell, At(15, 13, 15, 38), "AreNotEqual<object>(o, o)"));
+
+        // A CollectionAssert has no Fail, and the fix does not write `Assert` where it cannot be sure what that means: for a CollectionAssert
+        // that is an alias or a using static, and where Assert is another type. The assertions are reported, and the source stays as it is.
+        [TestMethod]
+        public Task NoFixWhereAssertCannotBeWritten() =>
+            VerifyFixAsync<ObviousFailCodeFix>(Smell, FixSource("NotAssertionsWithoutFix.cs"), FixSource("NotAssertionsWithoutFix.cs"),
+                Diag(Smell, At(17, 13, 17, 32), "IsNotSubsetOf(a, a)"),
+                Diag(Smell, At(18, 13, 18, 46), "CollectionAlias.AreNotEqual(a, a)"),
+                Diag(Smell, At(19, 13, 19, 52), "CollectionAssert.AreNotEquivalent(a, a)"));
+
         // The comment above the assertion stays, and so does the one after it (OF-06: the fix replaced the whole invocation with a new
         // node, which took the leading trivia with it).
         [TestMethod]
@@ -130,6 +203,10 @@ namespace TestSmells.Test.ObviousFail
                 Diag(Smell, At(23, 13, 23, 26), "IsTrue(false)"),
                 Diag(Smell, At(30, 13, 30, 33), "Assert.IsTrue(false)"),
                 Diag(Smell, At(37, 13, 37, 54), "Assert.IsFalse(true, \"{0} and {1}\", 5, 6)"),
-                Diag(Smell, At(38, 13, 38, 50), "Assert.IsTrue(false, \"no parameters\")"));
+                Diag(Smell, At(38, 13, 38, 50), "Assert.IsTrue(false, \"no parameters\")"),
+                Diag(Smell, At(45, 34, 45, 58), "Assert.AreNotEqual(1, 1)"),
+                Diag(Smell, At(46, 28, 46, 55), "Assert.AreNotSame(\"a\", \"a\")"),
+                Diag(Smell, At(49, 13, 49, 30), "AreNotEqual(2, 2)"),
+                Diag(Smell, At(51, 13, 51, 55), "Assert.AreNotEqual(3, 3, \"after an await\")"));
     }
 }

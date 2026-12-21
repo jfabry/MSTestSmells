@@ -311,6 +311,121 @@ namespace TestSmells
             return assertionSymbols.Any(symbol => symbol.Name == member.MemberName && SymbolEquals(symbol.ContainingType, member.ContainingType));
         }
 
+        /// <summary>
+        /// True if the two values that an assertion compares (the arguments whose parameters are named in
+        /// <paramref name="comparedParameters"/>) are the same value: the same expression, as the code binds it
+        /// (<see cref="OperationKey"/>: <c>f</c> is <c>this.f</c>, <c>x</c> is <c>(object)x</c>, <c>1</c> is <c>2 - 1</c>, argument names,
+        /// whitespace, comments and parentheses do not matter), <b>and</b> evaluating it twice cannot give two things
+        /// (<see cref="IsSideEffectFree"/>). False when the call does not have exactly two such arguments. RedundantAssertion uses it for
+        /// the assertions that then always pass (<c>AreEqual(x, x)</c>) and ObviousFail for the ones that then always fail
+        /// (<c>AreNotEqual(x, x)</c>). The <c>delta</c> overloads are the exception, see <see cref="DeltaLeavesNoDoubt"/>.
+        /// </summary>
+        public static bool ComparedArgumentsAreTheSameValue(IInvocationOperation invocation, string[] comparedParameters)
+        {
+            var compared = invocation.Arguments.Where(arg => comparedParameters.Contains(arg.Parameter?.Name)).ToArray();
+            if (compared.Length != 2) { return false; }
+            if (!IsSideEffectFree(compared[0].Value)) { return false; }
+
+            var delta = invocation.Arguments.FirstOrDefault(arg => arg.Parameter?.Name == "delta");
+            if (delta != null && !DeltaLeavesNoDoubt(delta, compared[0])) { return false; }
+
+            var key = new OperationKey();
+            return key.Of(compared[0].Value) == key.Of(compared[1].Value);
+        }
+
+        /// <summary>
+        /// The overloads with a <c>delta</c> (<c>float</c>, <c>double</c>, <c>decimal</c> and <c>long</c>) give the same value the outcome
+        /// that it gets without one only when the delta is a constant that is not negative: with a negative delta <c>AreEqual</c> fails
+        /// and <c>AreNotEqual</c> passes (checked on MSTest 3.1.1). The same goes for a NaN (<c>float</c> and <c>double</c>), which is
+        /// equal to itself without a delta but not with one, so a value of one of those types has to be a constant that is not a NaN.
+        /// </summary>
+        private static bool DeltaLeavesNoDoubt(IArgumentOperation delta, IArgumentOperation compared)
+        {
+            var deltaValue = ConstantValueThroughConversions(delta.Value);
+            if (!deltaValue.HasValue || !(deltaValue.Value is IConvertible)) { return false; }
+            // not "< 0": a NaN is no good either
+            if (!(Convert.ToDouble(deltaValue.Value, System.Globalization.CultureInfo.InvariantCulture) >= 0)) { return false; }
+
+            var type = compared.Parameter?.Type.SpecialType;
+            if (type != SpecialType.System_Single && type != SpecialType.System_Double) { return true; }
+
+            var value = ConstantValueThroughConversions(compared.Value);
+            return value.HasValue && value.Value is IConvertible
+                && !double.IsNaN(Convert.ToDouble(value.Value, System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>
+        /// An expression that reads the same thing every time it is evaluated, and creates nothing: a constant, a local, a parameter, a
+        /// field, <c>this</c>, <c>typeof</c>, <c>default</c>, an array element, and the built-in conversions and operators over those.
+        /// Not a call (<c>Guid.NewGuid()</c>, <c>a.ToArray()</c>, <c>Fac.Create()</c>), an object or array creation (<c>new Pt(1, 2)</c>
+        /// twice are two objects: the equality test), <c>i++</c>, an interpolated or concatenated string (a new string), a user-defined
+        /// operator, or a property or indexer: a getter can run any code (<c>Singleton.Instance</c> twice is the test that it is always
+        /// the same one), and a property is not told from a stored value.
+        /// </summary>
+        public static bool IsSideEffectFree(IOperation operation)
+        {
+            if (operation == null) { return true; }//no instance for a static member
+            if (operation.ConstantValue.HasValue) { return true; }
+
+            switch (operation)
+            {
+                case ILocalReferenceOperation _:
+                case IParameterReferenceOperation _:
+                case IInstanceReferenceOperation _:
+                case ITypeOfOperation _:
+                case IDefaultValueOperation _:
+                    return true;
+                case IFieldReferenceOperation field: return IsSideEffectFree(field.Instance);
+                case IParenthesizedOperation parenthesized: return IsSideEffectFree(parenthesized.Operand);
+                case IConversionOperation conversion: return conversion.OperatorMethod == null && IsSideEffectFree(conversion.Operand);
+                case IUnaryOperation unary: return unary.OperatorMethod == null && IsSideEffectFree(unary.Operand);
+                case IBinaryOperation binary:
+                    return binary.OperatorMethod == null && binary.Type.SpecialType != SpecialType.System_String
+                        && IsSideEffectFree(binary.LeftOperand) && IsSideEffectFree(binary.RightOperand);
+                case IConditionalOperation conditional:
+                    return IsSideEffectFree(conditional.Condition) && IsSideEffectFree(conditional.WhenTrue) && IsSideEffectFree(conditional.WhenFalse);
+                case ICoalesceOperation coalesce: return IsSideEffectFree(coalesce.Value) && IsSideEffectFree(coalesce.WhenNull);
+                case IArrayElementReferenceOperation element: return IsSideEffectFree(element.ArrayReference) && element.Indices.All(IsSideEffectFree);
+                default: return false;
+            }
+        }
+
+        /// <summary>
+        /// True if the argument is a value of a value type that is passed as an <c>object</c> (or as the <c>T</c> of <c>AreSame</c>):
+        /// every evaluation of it makes a new box, so two such arguments are never the same reference, whatever they are written as
+        /// (<c>AreSame(i, i)</c> fails and <c>AreNotSame(i, i)</c> passes for an <c>int i</c>, also for a <c>T : struct</c>). Not a
+        /// <c>Nullable</c> (a null one is boxed to null, and <c>null</c> is the same reference as <c>null</c>: <c>AreSame(n, n)</c>
+        /// passes for an <c>int? n</c> that is null) and not a type parameter without a constraint (it can be either). The conversions
+        /// and parentheses around the value are looked through, down to its own type.
+        /// </summary>
+        public static bool IsBoxedValue(IOperation argument)
+        {
+            var type = WithoutConversions(argument).Type;
+            return type != null && type.IsValueType && type.OriginalDefinition.SpecialType != SpecialType.System_Nullable_T;
+        }
+
+        /// <summary>
+        /// True if the argument is a value of a reference type, or the null literal: two evaluations of the same expression give the same
+        /// reference, so <c>AreSame(o, o)</c> passes and <c>AreNotSame(o, o)</c> fails. Neither this nor <see cref="IsBoxedValue"/> is true
+        /// for a <c>Nullable</c> or for a type parameter without a constraint.
+        /// </summary>
+        public static bool IsReferenceOrNull(IOperation argument)
+        {
+            var value = WithoutConversions(argument);
+            return value.Type == null
+                ? value.ConstantValue.HasValue && value.ConstantValue.Value == null
+                : value.Type.IsReferenceType;
+        }
+
+        private static IOperation WithoutConversions(IOperation argument)
+        {
+            while (true)
+            {
+                if (argument is IConversionOperation conversion && conversion.OperatorMethod == null) { argument = conversion.Operand; }
+                else if (argument is IParenthesizedOperation parenthesized) { argument = parenthesized.Operand; }
+                else { return argument; }
+            }
+        }
 
     }
 }
