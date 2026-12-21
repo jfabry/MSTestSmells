@@ -17,6 +17,8 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.6.0" />
     <PackageReference Include="envdte" Version="18.12.1603" />
     <PackageReference Include="Microsoft.VisualStudio.Shell.15.0" Version="18.12.1603" />
+    <!-- Direct reference only to override the vulnerable 10.0.10 that Microsoft.VisualStudio.Shell.15.0 (via StreamJsonRpc and Nerdbank.MessagePack) brings in: advisories GHSA-jhxf-6qff-p2jg and GHSA-mr7c-36pq-2g89 (fixed in 10.0.16 and 11.0.1). The version floats on purpose, so that a restore always takes the latest stable one. Nothing of it is shipped (the NuGet package has no dependencies, the VSIX holds the two DLLs only). -->
+    <PackageReference Include="System.Text.Json" Version="*" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\TestSmells\TestSmells.csproj" />

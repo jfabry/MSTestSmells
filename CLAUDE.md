@@ -118,8 +118,8 @@ EagerTest locates things via `Diagnostic.AdditionalLocations` (index 0 = test me
 The AssertionRoulette fix is the one fix tied to the Visual Studio host: after applying it, it selects the inserted `"message"` text in the active editor through `EnvDTE`/`Microsoft.VisualStudio.Shell` (hence those two package references — don't remove them). They are the **18.12.x (Visual Studio 2026) SDK packages** (`envdte`/`Shell.15.0` 18.12.1603): the project deliberately requires
 VS 2026 **18.12+** for the in-editor experience, matching the version it is tested on. The assembly version is 18.0.0.0 across all 18.x packages, and NuGet's 18.x series
 starts at 18.11 (no 18.7 etc.). The 18.12 versions have none of the vulnerable transitive dependencies (`MessagePack`, `Microsoft.IO.Redist`, `System.Text.Json`)
-that the 17.7 versions pulled in (18.11 still dragged in a vulnerable `MessagePack` 2.5.302, so don't go below 18.12 without re-checking). The test project pins `System.Security.Cryptography.Pkcs` 10.0.15 to override a vulnerable
-transitive 9.0.6 from the Roslyn testing packages. `dotnet list TestSmells.sln package --vulnerable --include-transitive` should report nothing. The DTE lookup is wrapped in a try/catch so the selection step is skipped when it fails (behaviour outside Visual Studio, e.g. in the CLI or tests, is not specifically verified).
+that the 17.7 versions pulled in (18.11 still dragged in a vulnerable `MessagePack` 2.5.302, so don't go below 18.12 without re-checking). The test project references `System.Security.Cryptography.Pkcs` with a floating version (`10.*`, 10.0.16 at the moment) to override a vulnerable
+transitive 9.0.6 from the Roslyn testing packages. Likewise `TestSmells.CodeFixes` references `System.Text.Json` directly, with a floating version (`*`, so a restore takes the latest stable one: 11.0.1 at the moment; builds are therefore not reproducible for that package): the 10.0.10 that the 18.12 packages bring in got two advisories in December 2026 (GHSA-jhxf-6qff-p2jg, GHSA-mr7c-36pq-2g89, fixed in 10.0.16 and 11.0.1), and nothing of it is shipped (the NuGet package has no dependencies, the VSIX holds the two DLLs only). `dotnet list TestSmells.sln package --vulnerable --include-transitive` should report nothing. The DTE lookup is wrapped in a try/catch so the selection step is skipped when it fails (behaviour outside Visual Studio, e.g. in the CLI or tests, is not specifically verified).
 
 ### Console tool (`TestSmells.Console`)
 
@@ -133,14 +133,14 @@ CSV rows are tab-separated (`DiagnosticCSVFormatter`, `Printer`). Options (`Cons
 Config JSON: free-form keys feed `SettingSingleton`; a `"severity"` object maps smell ID → `error|warning|suggestion|silent` (`hidden` is not accepted).
 Keys, smell IDs and severity values are all matched without regard to case.
 
-The console project uses Roslyn **5.12** (`Microsoft.CodeAnalysis`, `Workspaces.MSBuild` — keep these two on the same version), newer than the
+The console project uses the latest Roslyn 5 (**5.13** at the moment): `Microsoft.CodeAnalysis` and `Workspaces.MSBuild` both float (`5.*`, so they always resolve to the same version; a restore takes the newest, and builds are not reproducible for them), newer than the
 **5.6.0** the analyzers compile against — intentional: analyzers must keep targeting the oldest compiler they should load in. Current Visual Studio (18.12) ships
 Roslyn 5.12, but raising the analyzers to that would make NuGet users' older .NET SDKs skip them (SDK 10.0.303 = Roslyn 5.6, 10.0.404 = 5.9, 11.0.100 = 5.12), so the
 reference was deliberately kept at 5.6.0 (an earlier VS 18.7 install shipped 5.7; there is no stable 5.7.0 on NuGet). The CLI, in contrast, needs a Roslyn that can
 load projects from the installed .NET SDK. It also carries explicit `Microsoft.Build.Framework` and
 `Microsoft.NET.StringTools` references (both `ExcludeAssets="runtime" PrivateAssets="all"`); `Microsoft.Build.Locator` fails the build
-(`MSBL001`) without them, and their version must be at least what `Workspaces.MSBuild` requires (18.7.1 for Roslyn 5.12, otherwise `NU1605`).
-When bumping Roslyn in the console, expect to bump those two with it. Don't remove them.
+(`MSBL001`) without them, and their version must be at least what `Workspaces.MSBuild` requires (18.7.1 up to Roslyn 5.13, otherwise `NU1605`), so they stay pinned.
+When a newer Roslyn needs a newer `Microsoft.Build.Framework` (the restore says `NU1605`), bump those two with it. Don't remove them.
 
 `TestSmells.Console/Properties/launchSettings.json` has two portable profiles (the old author-specific ones were removed):
 `Help Message` (first, so a plain `dotnet run` just prints help) and `Analyze this solution` (`-s TestSmells.sln`,
@@ -168,7 +168,7 @@ The VSIX needs Visual Studio's MSBuild:
 "C:\Program Files\Microsoft Visual Studio\18\Professional\MSBuild\Current\Bin\amd64\MSBuild.exe" TestSmells/TestSmells.Vsix/TestSmells.Vsix.csproj -restore
 ```
 
-Output: `TestSmells.Vsix/bin/Debug/net472/TestSmells.Vsix.vsix` (~110 KB: the manifest plus `TestSmells.dll` and `TestSmells.CodeFixes.dll` only).
+Output: `TestSmells.Vsix/bin/Debug/net472/TestSmells.Vsix.vsix` (~150 KB: the manifest plus `TestSmells.dll` and `TestSmells.CodeFixes.dll` only).
 
 Installing it into Visual Studio's **experimental instance** (root suffix `TestSmells`, the one F5 uses; instance id from `vswhere`, e.g. `804ff16d`) from the command line:
 
