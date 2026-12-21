@@ -102,7 +102,7 @@ namespace TestSmells.Console
         {
             if (options.MethodListOutput is not null)
             {
-                System.Console.WriteLine($"Printing method list to {options.OutputMethods}");
+                System.Console.WriteLine($"Printing method list to {options.MethodListOutput}");
 
                 var methodPrinter = new Printer(options.MethodListOutput);
                

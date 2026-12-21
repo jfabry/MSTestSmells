@@ -118,5 +118,18 @@ namespace TestSmells.Test.ObviousFail
                 Diag(Smell, At(13, 13, 13, 32), "Alias.IsFalse(true)"),
                 Diag(Smell, At(14, 13, 14, 78), "Microsoft.VisualStudio.TestTools.UnitTesting.Assert.IsTrue(false)"));
 
+
+
+        // The assertion in a lambda, in a local function, through `using static` and after an `await`, and the overloads with a message and
+        // format arguments (`params`).
+        [TestMethod]
+        public Task AssertionsInLambdasLocalFunctionsUsingStaticAndAsync() =>
+            VerifyAsync(Smell, Source("Shapes.cs"),
+                Diag(Smell, At(14, 34, 14, 54), "Assert.IsTrue(false)"),
+                Diag(Smell, At(15, 28, 15, 48), "Assert.IsFalse(true)"),
+                Diag(Smell, At(23, 13, 23, 26), "IsTrue(false)"),
+                Diag(Smell, At(30, 13, 30, 33), "Assert.IsTrue(false)"),
+                Diag(Smell, At(37, 13, 37, 54), "Assert.IsFalse(true, \"{0} and {1}\", 5, 6)"),
+                Diag(Smell, At(38, 13, 38, 50), "Assert.IsTrue(false, \"no parameters\")"));
     }
 }

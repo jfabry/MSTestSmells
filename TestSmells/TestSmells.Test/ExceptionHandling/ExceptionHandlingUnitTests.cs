@@ -57,7 +57,7 @@ namespace TestSmells.Test.ExceptionHandling
             VerifyAsync(Smell, Source("NotImplemented.cs"));
 
         [TestMethod]
-        public Task Cleantest() =>
+        public Task CleanTest() =>
             VerifyAsync(Smell, Source("CleanTest.cs"));
     }
 }

@@ -44,7 +44,27 @@ namespace TestSmells.Test.RedundantAssertion
         [TestMethod]
         public Task IsSubsetOf() =>
             VerifyAsync(Smell, Source("IsSubsetOf.cs"),
-                Diag(Smell, At(13, 13, 13, 34), "TestMethod1", "AreEqual", "identical arguments"));
+                Diag(Smell, At(13, 13, 13, 46), "TestMethod1", "IsSubsetOf", "identical arguments"));
+
+        // The other comparisons, each with the same variable twice: the ones of CollectionAssert and StringAssert, AreSame and AreNotSame, the
+        // overloads with a delta or ignoreCase and with a message. TestMethod2 has none that is redundant (equal in value but not the same
+        // argument, calls, `++`, a new Guid).
+        [TestMethod]
+        public Task EveryComparisonIsChecked() =>
+            VerifyAsync(Smell, Source("Comparisons.cs"),
+                Diag(Smell, At(17, 13, 17, 49), "TestMethod1", "IsNotSubsetOf", "identical arguments"),
+                Diag(Smell, At(18, 13, 18, 49), "TestMethod1", "AreEquivalent", "identical arguments"),
+                Diag(Smell, At(19, 13, 19, 52), "TestMethod1", "AreNotEquivalent", "identical arguments"),
+                Diag(Smell, At(20, 13, 20, 44), "TestMethod1", "AreEqual", "identical arguments"),
+                Diag(Smell, At(21, 13, 21, 47), "TestMethod1", "AreNotEqual", "identical arguments"),
+                Diag(Smell, At(22, 13, 22, 42), "TestMethod1", "StartsWith", "identical arguments"),
+                Diag(Smell, At(23, 13, 23, 40), "TestMethod1", "EndsWith", "identical arguments"),
+                Diag(Smell, At(24, 13, 24, 33), "TestMethod1", "AreSame", "identical arguments"),
+                Diag(Smell, At(25, 13, 25, 36), "TestMethod1", "AreNotSame", "identical arguments"),
+                Diag(Smell, At(26, 13, 26, 43), "TestMethod1", "AreEqual", "identical arguments"),
+                Diag(Smell, At(27, 13, 27, 40), "TestMethod1", "AreEqual", "identical arguments"),
+                Diag(Smell, At(28, 13, 28, 39), "TestMethod1", "AreEqual", "identical arguments"),
+                Diag(Smell, At(29, 13, 29, 45), "TestMethod1", "AreEqual", "identical arguments"));
 
         // As in DuplicateAssert: arguments that differ only in the body of a block lambda run different code, so they are not redundant.
         [TestMethod]
@@ -102,5 +122,15 @@ namespace TestSmells.Test.RedundantAssertion
         public Task NamedArgumentsAreComparedByTheirValues() =>
             VerifyAsync(Smell, Source("NamedArguments.cs"),
                 Diag(Smell, At(12, 13, 12, 52), "TestMethod1", "AreEqual", "identical arguments"));
+
+
+        // The same, in a lambda, in a local function, through `using static` and after an `await`.
+        [TestMethod]
+        public Task AssertionsInLambdasLocalFunctionsUsingStaticAndAsync() =>
+            VerifyAsync(Smell, Source("Shapes.cs"),
+                Diag(Smell, At(15, 34, 15, 55), "InALambdaAndALocalFunction", "AreEqual", "identical arguments"),
+                Diag(Smell, At(16, 28, 16, 47), "InALambdaAndALocalFunction", "IsTrue", "a constant that always passes"),
+                Diag(Smell, At(25, 13, 25, 27), "UsingStatic", "AreEqual", "identical arguments"),
+                Diag(Smell, At(33, 13, 33, 34), "AfterAnAwait", "AreEqual", "identical arguments"));
     }
 }

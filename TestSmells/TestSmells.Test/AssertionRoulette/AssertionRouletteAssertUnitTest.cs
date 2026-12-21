@@ -229,5 +229,17 @@ namespace TestSmells.Test.AssertionRoulette
                 Diag(Smell, At(15, 13, 15, 52), "AreEqual"),
                 Diag(Smell, At(16, 13, 16, 100), "Contains"),
                 Diag(Smell, At(17, 13, 17, 56), "IsTrue"));
+
+
+        // The same assertions in a lambda, in a local function, through `using static` and after an `await`: each test has two without a message.
+        [TestMethod]
+        public Task AssertionsInLambdasLocalFunctionsUsingStaticAndAsync() =>
+            VerifyAsync(Smell, Source("EdgeCases", "Shapes.cs"),
+                Diag(Smell, At(14, 34, 14, 55), "AreEqual"),
+                Diag(Smell, At(15, 28, 15, 49), "AreEqual"),
+                Diag(Smell, At(23, 13, 23, 27), "AreEqual"),
+                Diag(Smell, At(24, 13, 24, 25), "IsTrue"),
+                Diag(Smell, At(31, 13, 31, 34), "AreEqual"),
+                Diag(Smell, At(32, 13, 32, 34), "AreEqual"));
     }
 }

@@ -226,7 +226,7 @@ namespace TestSmells.Test
         /// <c>Corpus.Read("MysteryGuest", "FileRead", "ReadAllText.cs")</c> reads <c>TestSmells.TestCorpus/MysteryGuest/FileRead/ReadAllText.cs</c>.
         /// </example>
         public static string Read(string smell, params string[] pathInCorpus)
-            => File.ReadAllText(Path.Combine(new[] { CorpusDirectory, smell }.Concat(pathInCorpus).ToArray()));
+            => ReadExact(CorpusDirectory, smell, pathInCorpus);
 
         /// <summary>Reads a file of the code fix corpus (TestSmells.TestFixesCorpus) as text.</summary>
         /// <param name="smell">The smell's folder name in the fixes corpus project, e.g. <c>"EagerTest"</c>.</param>
@@ -236,7 +236,27 @@ namespace TestSmells.Test
         /// <c>Corpus.ReadFix("EmptyTest", "EmptytestFixed.cs")</c> reads <c>TestSmells.TestFixesCorpus/EmptyTest/EmptytestFixed.cs</c>.
         /// </example>
         public static string ReadFix(string smell, params string[] pathInCorpus)
-            => File.ReadAllText(Path.Combine(new[] { FixesCorpusDirectory, smell }.Concat(pathInCorpus).ToArray()));
+            => ReadExact(FixesCorpusDirectory, smell, pathInCorpus);
+
+        // Reads the file, but only when every part of its path is spelled as it is on disk: the file system of Windows (and of macOS) does not tell
+        // "Cleantest.cs" from "CleanTest.cs", so a test with the wrong case would pass here and fail on Linux, or the other way round.
+        private static string ReadExact(string corpusDirectory, string smell, string[] pathInCorpus)
+        {
+            var directory = corpusDirectory;
+            foreach (var part in new[] { smell }.Concat(pathInCorpus))
+            {
+                var next = Path.Combine(directory, part);
+                var spelledLikeThat = Directory.Exists(directory)
+                    && Directory.EnumerateFileSystemEntries(directory).Any(entry => string.Equals(Path.GetFileName(entry), part, StringComparison.Ordinal));
+                if (!spelledLikeThat && (File.Exists(next) || Directory.Exists(next)))
+                {
+                    throw new FileNotFoundException("The corpus path \"" + next + "\" differs in case from the one on disk: no file or folder is called \"" + part + "\" in \"" + directory + "\".");
+                }
+                directory = next;
+            }
+
+            return File.ReadAllText(directory);
+        }
 
         // Walks up from the build output until a folder has the project as a child (this project's parent folder).
         private static string FindProjectDirectory(string project)

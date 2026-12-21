@@ -77,5 +77,15 @@ namespace TestSmells.Test.MagicNumber
         public Task MultiLineExpressionGivesAOneLineMessage() =>
             VerifyAsync(Smell, Source("MultiLine.cs"),
                 Diag(Smell, At(12, 29, 13, 18), "AreEqual", "5 * 2"));
+
+
+        // The number in an assertion in a lambda, in a local function, through `using static` and after an `await`.
+        [TestMethod]
+        public Task NumbersInLambdasLocalFunctionsUsingStaticAndAsync() =>
+            VerifyAsync(Smell, Source("Shapes.cs"),
+                Diag(Smell, At(15, 50, 15, 51), "AreEqual", "5"),
+                Diag(Smell, At(16, 47, 16, 48), "AreNotEqual", "6"),
+                Diag(Smell, At(25, 22, 25, 23), "AreEqual", "5"),
+                Diag(Smell, At(33, 29, 33, 30), "AreEqual", "5"));
     }
 }

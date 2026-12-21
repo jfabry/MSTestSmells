@@ -182,5 +182,23 @@ namespace TestSmells.Test.EagerTest
         [TestMethod]
         public Task FailIsNotAnAssertionToCount() =>
             VerifyAsync(Smell, Source("FailDoesNotCount.cs"));
+
+
+        // The same in a lambda and a local function, through `using static`, and after an `await` (Task.Delay is a System method, so it does not count).
+        [TestMethod]
+        public Task AssertionsInLambdasLocalFunctionsUsingStaticAndAsync() =>
+            VerifyAsync(Smell, Source("Shapes.cs"),
+                Diag(Smell, At(12, 21, 12, 47), "InALambdaAndALocalFunction", "Next, Total")
+                    .WithAdditionalLocation(At(12, 21, 12, 47))  // method name
+                    .WithAdditionalLocation(At(15, 34, 15, 68))  // 1st assert, in the lambda
+                    .WithAdditionalLocation(At(16, 28, 16, 63)), // 2nd assert, in the local function
+                Diag(Smell, At(22, 21, 22, 32), "UsingStatic", "Next, Total")
+                    .WithAdditionalLocation(At(22, 21, 22, 32))
+                    .WithAdditionalLocation(At(25, 13, 25, 40))
+                    .WithAdditionalLocation(At(26, 13, 26, 41)),
+                Diag(Smell, At(30, 27, 30, 39), "AfterAnAwait", "Next, Total")
+                    .WithAdditionalLocation(At(30, 27, 30, 39))
+                    .WithAdditionalLocation(At(34, 13, 34, 47))
+                    .WithAdditionalLocation(At(35, 13, 35, 48)));
     }
 }

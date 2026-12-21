@@ -47,5 +47,16 @@ namespace TestSmells.Test.MysteryGuest
         [TestMethod]
         public Task SetupNotInATestClass() =>
             VerifyAsync(Smell, Source("SetupNotInTestClass.cs"));
+
+
+        // The override chain. MSTest 3.1.1 runs a setup method through the attribute on the method itself (checked with a throwaway class): an
+        // override without [TestInitialize] does not run, and neither does the method it overrides; one with the attribute runs in its place.
+        // The analyzer follows that: the base method is a setup (it runs for the classes that do not override it), the override without the
+        // attribute is not, and the override with it is.
+        [TestMethod]
+        public Task OverriddenSetup() =>
+            VerifyAsync(Smell, Source("SetupOverridden.cs"),
+                Diag(Smell, At(16, 20, 16, 42), "Init"),
+                Diag(Smell, At(43, 20, 43, 42), "Init"));
     }
 }

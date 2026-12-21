@@ -136,5 +136,26 @@ namespace Corpus
         public Task DynamicSystemAssertDoesNotCount() =>
             VerifyAsync(Smell, DynamicSystemCall,
                 Diag(Smell, At(10, 21, 10, 40), "DynamicSystemAssert"));
+
+
+        // What a test calls to check that something throws is the assertion, and so is one in a lambda, in a local function that nothing calls
+        // (UT-03) or through `using static`. Only the test with a lambda that does something else is reported.
+        [TestMethod]
+        public Task ThrowsExceptionLambdasLocalFunctionsAndUsingStaticAreAssertions() =>
+            VerifyAsync(Smell, Source("AssertionShapes.cs"),
+                Diag(Smell, At(50, 21, 50, 46), "ALambdaWithoutAnAssertion"));
+
+        // The settings come from the .editorconfig that applies to the file: a section for another file does not make MyTestFunction an assertion,
+        // a section for this one does. (The test source is /0/Test0.cs.)
+        [TestMethod]
+        public Task CustomAssertionsOfAnotherFileDoNotApply() =>
+            VerifyWithOptionsAsync(Smell, Source("TestWithHelperAssertionInOptions.cs"),
+                "[Elsewhere.cs]\ndotnet_diagnostic.UnknownTest.CustomAssertions = MyTestFunction",
+                Diag(Smell, At(20, 21, 20, 32), "TestMethod1"));
+
+        [TestMethod]
+        public Task CustomAssertionsOfTheFileApply() =>
+            VerifyWithOptionsAsync(Smell, Source("TestWithHelperAssertionInOptions.cs"),
+                "[Test0.cs]\ndotnet_diagnostic.UnknownTest.CustomAssertions = MyTestFunction");
     }
 }

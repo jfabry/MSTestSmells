@@ -78,5 +78,13 @@ namespace TestSmells.Test.IgnoredTest
         [TestMethod]
         public Task IgnoredClassThatIsNotATestClassIsNotReported() =>
             VerifyAsync(Smell, Source("IgnoredClassNotATestClass.cs"));
+
+
+        // [Ignore] on a [DataTestMethod] (it is a test method like any other), on the method and on the class
+        [TestMethod]
+        public Task IgnoredDataTestMethod() =>
+            VerifyAsync(Smell, Source("DataTestMethod.cs"),
+                Diag(Smell, At(10, 10, 10, 16), "TestMethod1"),
+                Diag(Smell, At(18, 6, 18, 12), "TestMethod1"));
     }
 }

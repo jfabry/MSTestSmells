@@ -141,5 +141,23 @@ namespace TestSmells.Test.DuplicateAssert
                     .WithAdditionalLocation(At(11, 21, 11, 32))
                     .WithAdditionalLocation(At(13, 13, 13, 95))
                     .WithAdditionalLocation(At(14, 13, 14, 95)));
+
+
+        // Duplicates between a lambda and a local function, between `AreEqual` through `using static` and `Assert.AreEqual`, and after an `await`.
+        [TestMethod]
+        public Task AssertionsInLambdasLocalFunctionsUsingStaticAndAsync() =>
+            VerifyAsync(Smell, Source("Shapes.cs"),
+                Diag(Smell, At(14, 34, 14, 55), "InALambdaAndALocalFunction", "14, 15")
+                    .WithAdditionalLocation(At(12, 21, 12, 47))
+                    .WithAdditionalLocation(At(14, 34, 14, 55))
+                    .WithAdditionalLocation(At(15, 28, 15, 49)),
+                Diag(Smell, At(24, 13, 24, 27), "UsingStaticAndQualified", "24, 25")
+                    .WithAdditionalLocation(At(21, 21, 21, 44))
+                    .WithAdditionalLocation(At(24, 13, 24, 27))
+                    .WithAdditionalLocation(At(25, 13, 25, 34)),
+                Diag(Smell, At(32, 13, 32, 34), "AfterAnAwait", "32, 33")
+                    .WithAdditionalLocation(At(29, 27, 29, 39))
+                    .WithAdditionalLocation(At(32, 13, 32, 34))
+                    .WithAdditionalLocation(At(33, 13, 33, 34)));
     }
 }
