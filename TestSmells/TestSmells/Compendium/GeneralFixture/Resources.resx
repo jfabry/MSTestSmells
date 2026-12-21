@@ -118,11 +118,11 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="AnalyzerDescription" xml:space="preserve">
-    <value>All fields initialized in a fixture should be used by every test.</value>
+    <value>A field or property that a [TestInitialize] method sets (directly, or through a method it calls) should be used by every test of the class.</value>
     <comment>An optional longer localizable description of the diagnostic.</comment>
   </data>
   <data name="AnalyzerMessageFormat" xml:space="preserve">
-    <value>Field '{0}' is not used in method '{1}'</value>
+    <value>Field or property '{0}' is not used in method '{1}'</value>
     <comment>The format-able message the diagnostic displays.</comment>
   </data>
   <data name="AnalyzerTitle" xml:space="preserve">

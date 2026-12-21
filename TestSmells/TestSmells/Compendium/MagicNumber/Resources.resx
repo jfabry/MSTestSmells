@@ -118,11 +118,11 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="AnalyzerDescription" xml:space="preserve">
-    <value>Assertions should not have numeric literals as arguments. Extract the local constant and give it a descriptive name.</value>
+    <value>A number written out as the expected or the actual value of Assert.AreEqual or Assert.AreNotEqual is a magic number. Extract a local constant and give it a descriptive name.</value>
     <comment>An optional longer localizable description of the diagnostic.</comment>
   </data>
   <data name="AnalyzerMessageFormat" xml:space="preserve">
-    <value>'{0}' contains numeric literal '{1}'</value>
+    <value>'{0}' is called with the number '{1}' written out</value>
     <comment>The format-able message the diagnostic displays.</comment>
   </data>
   <data name="AnalyzerTitle" xml:space="preserve">

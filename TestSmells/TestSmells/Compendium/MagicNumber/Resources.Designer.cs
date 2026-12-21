@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.MagicNumber {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Assertions should not have numeric literals as arguments. Extract the local constant and give it a descriptive name..
+        ///   Looks up a localized string similar to A number written out as the expected or the actual value of Assert.AreEqual or Assert.AreNotEqual is a magic number. Extract a local constant and give it a descriptive name..
         /// </summary>
         internal static string AnalyzerDescription {
             get {
@@ -70,7 +70,7 @@ namespace TestSmells.Compendium.MagicNumber {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to &apos;{0}&apos; contains numeric literal &apos;{1}&apos;.
+        ///   Looks up a localized string similar to &apos;{0}&apos; is called with the number &apos;{1}&apos; written out.
         /// </summary>
         internal static string AnalyzerMessageFormat {
             get {

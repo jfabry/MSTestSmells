@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.DuplicateAssert {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Assertion testing the same condition should be in different methods..
+        ///   Looks up a localized string similar to The same assertion (the same method with equivalent arguments; the message does not matter) appears more than once in a test method. Checking the same condition with different values is not reported, but should be done in different tests..
         /// </summary>
         internal static string AnalyzerDescription {
             get {
@@ -70,7 +70,7 @@ namespace TestSmells.Compendium.DuplicateAssert {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Test method &apos;{0}&apos; contains multiple similar assertions in lines {1}.
+        ///   Looks up a localized string similar to Test method &apos;{0}&apos; contains the same assertion more than once, in lines {1}.
         /// </summary>
         internal static string AnalyzerMessageFormat {
             get {

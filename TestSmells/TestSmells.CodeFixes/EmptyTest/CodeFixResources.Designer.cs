@@ -61,7 +61,7 @@ namespace TestSmells.EmptyTest {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Fix Empty Test.
+        ///   Looks up a localized string similar to Throw NotImplementedException so that the test fails.
         /// </summary>
         internal static string CodeFixTitle {
             get {

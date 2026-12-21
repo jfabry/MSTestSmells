@@ -118,7 +118,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="AnalyzerDescription" xml:space="preserve">
-    <value>Tests with more than one assertion should give each assertion a message. An empty or null message counts as no message.</value>
+    <value>Tests with more than one assertion should give each assertion a message. A message that is null, empty or only white space (also string.Empty) counts as no message.</value>
     <comment>An optional longer localizable description of the diagnostic.</comment>
   </data>
   <data name="AnalyzerMessageFormat" xml:space="preserve">

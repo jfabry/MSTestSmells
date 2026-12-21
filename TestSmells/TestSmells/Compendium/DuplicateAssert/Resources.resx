@@ -118,11 +118,11 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="AnalyzerDescription" xml:space="preserve">
-    <value>Assertion testing the same condition should be in different methods.</value>
+    <value>The same assertion (the same method with equivalent arguments; the message does not matter) appears more than once in a test method. Checking the same condition with different values is not reported, but should be done in different tests.</value>
     <comment>An optional longer localizable description of the diagnostic.</comment>
   </data>
   <data name="AnalyzerMessageFormat" xml:space="preserve">
-    <value>Test method '{0}' contains multiple similar assertions in lines {1}</value>
+    <value>Test method '{0}' contains the same assertion more than once, in lines {1}</value>
     <comment>The format-able message the diagnostic displays.</comment>
   </data>
   <data name="AnalyzerTitle" xml:space="preserve">

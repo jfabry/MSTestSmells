@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.AssertionRoulette {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Tests with more than one assertion should give each assertion a message. An empty or null message counts as no message..
+        ///   Looks up a localized string similar to Tests with more than one assertion should give each assertion a message. A message that is null, empty or only white space (also string.Empty) counts as no message..
         /// </summary>
         internal static string AnalyzerDescription {
             get {

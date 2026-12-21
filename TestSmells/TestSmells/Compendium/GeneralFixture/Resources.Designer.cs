@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.GeneralFixture {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to All fields initialized in a fixture should be used by every test..
+        ///   Looks up a localized string similar to A field or property that a [TestInitialize] method sets (directly, or through a method it calls) should be used by every test of the class..
         /// </summary>
         internal static string AnalyzerDescription {
             get {
@@ -70,7 +70,7 @@ namespace TestSmells.Compendium.GeneralFixture {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Field &apos;{0}&apos; is not used in method &apos;{1}&apos;.
+        ///   Looks up a localized string similar to Field or property &apos;{0}&apos; is not used in method &apos;{1}&apos;.
         /// </summary>
         internal static string AnalyzerMessageFormat {
             get {
