@@ -1,4 +1,5 @@
 ﻿using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
 using System;
@@ -26,16 +27,39 @@ namespace TestSmells.Compendium.UnknownTest
 
         /// <summary>
         /// During the analysis of a test method, collects the invocations that count as assertions (see IsCountedAsAssertion),
-        /// including calls with a dynamic argument; the verdict is given when the method ends.
+        /// including calls with a dynamic argument and calls that do not bind (the code is being typed); the verdict is given when
+        /// the method ends. A method without a body (abstract) has nothing to look at, and one with an attribute that derives from
+        /// <paramref name="expectedExceptionBase"/> (<c>[ExpectedException]</c>; null if the compilation has none) has its assertion
+        /// in the attribute: neither is reported.
         /// </summary>
-        internal static void RegisterTwoPartAnalysis(SymbolStartAnalysisContext context, HashSet<IMethodSymbol> assertionSymbols)
+        internal static void RegisterTwoPartAnalysis(SymbolStartAnalysisContext context, HashSet<IMethodSymbol> assertionSymbols, INamedTypeSymbol expectedExceptionBase)
         {
+            if (context.Symbol is IMethodSymbol method && (method.IsAbstract || method.IsExtern || ExpectsAnException(method, expectedExceptionBase))) { return; }
+
             ConcurrentBag<IOperation> assertionBag = new ConcurrentBag<IOperation>();
             // The CustomAssertions setting of the file, read once per test method instead of once per invocation
             var customAssertionsPerFile = new ConcurrentDictionary<SyntaxTree, List<string>>();
 
-            context.RegisterOperationAction(CollectAssertionsAndHelperAssertions(assertionSymbols, assertionBag, customAssertionsPerFile), OperationKind.Invocation, OperationKind.DynamicInvocation);
+            context.RegisterOperationAction(CollectAssertionsAndHelperAssertions(assertionSymbols, assertionBag, customAssertionsPerFile), OperationKind.Invocation, OperationKind.DynamicInvocation, OperationKind.Invalid);
             context.RegisterSymbolEndAction(AnalyzeAssertions(assertionBag));
+        }
+
+        /// <summary>
+        /// True if the method has an attribute that is, or derives from, ExpectedExceptionBaseAttribute: the test passes when the
+        /// exception is thrown, which is what such a test checks. Only the attributes of the method itself are looked at.
+        /// </summary>
+        private static bool ExpectsAnException(IMethodSymbol method, INamedTypeSymbol expectedExceptionBase)
+        {
+            if (expectedExceptionBase == null) { return false; }
+
+            foreach (var attribute in method.GetAttributes())
+            {
+                for (var type = attribute.AttributeClass; type != null; type = type.BaseType)
+                {
+                    if (SymbolEqualityComparer.Default.Equals(type, expectedExceptionBase)) { return true; }
+                }
+            }
+            return false;
         }
 
         /// <summary>
@@ -73,12 +97,19 @@ namespace TestSmells.Compendium.UnknownTest
                 }
                 else if (context.Operation is IDynamicInvocationOperation dynamicInvocation)
                 {
-                    // The overload is only known at run time: the call is judged by the type and the name
+                    // The overload is only known at run time: the call is judged by the type it is called on (when there is one) and the name
+                    var calledOn = (dynamicInvocation.Operation as IDynamicMemberReferenceOperation)?.ContainingType;
                     if (TestUtils.IsDynamicAssertionCall(dynamicInvocation, assertionSymbols)
-                        || NameCountsAsAssertion(TestUtils.DynamicInvocationName(dynamicInvocation), customAssertionNames))
+                        || NameCountsAsAssertion(TestUtils.DynamicInvocationName(dynamicInvocation), calledOn, customAssertionNames))
                     {
                         methodBag.Add(dynamicInvocation);
                     }
+                }
+                else if (context.Operation is IInvalidOperation invalid && invalid.Syntax is InvocationExpressionSyntax)
+                {
+                    // A call that does not bind (an unknown name or argument, code that is being typed) is not known to be anything
+                    // but an assertion: the test is not reported for it. Which call it is cannot be told without a target method.
+                    methodBag.Add(invalid);
                 }
             };
         }
@@ -106,20 +137,38 @@ namespace TestSmells.Compendium.UnknownTest
 
         /// <summary>
         /// A call counts as an assertion if it is one of the Assert, StringAssert or CollectionAssert methods named in
-        /// AssertionMethodNames, if its name contains "assert" in any case (so helper assertion methods count) or if its name is
-        /// listed in CustomAssertions.
+        /// AssertionMethodNames, if its name contains "assert" in any case (so helper assertion methods count) unless the method is
+        /// declared in the System namespace (<c>Debug.Assert</c> and <c>Trace.Assert</c> are no test assertions), or if its name is
+        /// listed in CustomAssertions (in any case; that is the user's word, so it counts for a System method too).
         /// </summary>
         private static bool IsCountedAsAssertion(HashSet<IMethodSymbol> assertionSymbols, IMethodSymbol calledMethod, Func<List<string>> customAssertionNames)
         {
-            return TestUtils.MethodIsInList(calledMethod, assertionSymbols) || NameCountsAsAssertion(calledMethod.Name, customAssertionNames);
+            return TestUtils.MethodIsInList(calledMethod, assertionSymbols)
+                || (!TestUtils.IsSystemMethod(calledMethod) && NameContainsAssert(calledMethod.Name))
+                || IsListedInCustomAssertions(calledMethod.Name, customAssertionNames);
         }
 
         /// <summary>
-        /// True if the name contains "assert" in any case or is listed in CustomAssertions; false for a null name.
+        /// The same for a call that is bound at run time, which has no method: the name, and the type it is called on, if there is one
+        /// (<c>Debug.Assert(d)</c> has, <c>d.AssertValid()</c> has not). False for a null name.
         /// </summary>
-        private static bool NameCountsAsAssertion(string name, Func<List<string>> customAssertionNames)
+        private static bool NameCountsAsAssertion(string name, ITypeSymbol calledOn, Func<List<string>> customAssertionNames)
         {
-            return name != null && (name.ToLower().Contains("assert") || customAssertionNames().Contains(name));
+            return (!TestUtils.IsSystemMethod(calledOn) && NameContainsAssert(name)) || IsListedInCustomAssertions(name, customAssertionNames);
+        }
+
+        private static bool NameContainsAssert(string name)
+        {
+            return name != null && name.IndexOf("assert", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        /// <summary>
+        /// True if the name is one of the CustomAssertions entries, compared without regard to case like the other settings (the
+        /// keys, the severities, IgnoredFiles). The setting is only read when the name is not null.
+        /// </summary>
+        private static bool IsListedInCustomAssertions(string name, Func<List<string>> customAssertionNames)
+        {
+            return name != null && customAssertionNames().Contains(name, StringComparer.OrdinalIgnoreCase);
         }
     }
 }

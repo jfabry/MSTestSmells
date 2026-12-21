@@ -94,6 +94,10 @@ namespace TestSmells.Compendium
             var ignoreAttr = compilationContext.Compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.IgnoreAttribute");
             var sleepyTestWaits = SleepyTestAnalyzer.RelevantMethods(compilationContext.Compilation);
 
+            // Unknown Test does not report a test with [ExpectedException] (or a subclass of its base attribute): the attribute is the assertion.
+            // MSTest 3.1.1 has it; a compilation without it simply has no such tests.
+            var expectedExceptionBase = compilationContext.Compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.ExpectedExceptionBaseAttribute");
+
             var allAssertionMethods = TestUtils.GetAssertionMethodSymbols(compilationContext.Compilation);
             var magicNumberAssertions = MagicNumberAnalyzer.RelevantAssertions(compilationContext.Compilation);
             var redundantAssertionAssertions = RedundantAssertionAnalyzer.RelevantAssertions(compilationContext.Compilation);
@@ -139,7 +143,7 @@ namespace TestSmells.Compendium
                 //Duplicate Assert
                 DuplicateAssertAnalyzer.RegisterTwoPartAnalysis(symbolStartContext, allAssertionMethods);
                 //Unknown Test
-                UnknownTestAnalyzer.RegisterTwoPartAnalysis(symbolStartContext, allAssertionMethods);
+                UnknownTestAnalyzer.RegisterTwoPartAnalysis(symbolStartContext, allAssertionMethods, expectedExceptionBase);
 
                 //Eager Test
                 symbolStartContext.RegisterOperationBlockAction(EagerTestAnalyzer.AnalyzeMethodBody(allAssertionMethods));

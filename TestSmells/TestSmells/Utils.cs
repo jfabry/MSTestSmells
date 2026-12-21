@@ -169,6 +169,23 @@ namespace TestSmells
             }
         }
 
+        /// <summary>
+        /// True if the method (or the type, for a call that is bound at run time) is declared in the System namespace or one below it
+        /// (System.IO, System.Linq, ...), whichever assembly defines it: the namespace is identified by name, because System is spread
+        /// over many assemblies. EagerTest does not count such methods as methods under test and UnknownTest does not count them as
+        /// assertions by name. False for null.
+        /// </summary>
+        public static bool IsSystemMethod(ISymbol method)
+        {
+            var ns = method?.ContainingNamespace;
+            while (ns != null && !ns.IsGlobalNamespace)
+            {
+                if (ns.ContainingNamespace != null && ns.ContainingNamespace.IsGlobalNamespace) { return ns.Name == "System"; }
+                ns = ns.ContainingNamespace;
+            }
+            return false;
+        }
+
         public static bool SymbolEquals(ISymbol s1, ISymbol s2)
         {
             return SymbolEqualityComparer.Default.Equals(s1, s2);

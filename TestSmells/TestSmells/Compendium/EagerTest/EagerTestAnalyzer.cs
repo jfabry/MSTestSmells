@@ -118,21 +118,6 @@ namespace TestSmells.Compendium.EagerTest
         }
 
         /// <summary>
-        /// True if the method is declared in the System namespace or one below it (System.IO, System.Linq, ...), whichever
-        /// assembly defines it: the namespace is identified by name, because System is spread over many assemblies.
-        /// </summary>
-        private static bool IsSystemMethod(ISymbol method)
-        {
-            var ns = method.ContainingNamespace;
-            while (ns != null && !ns.IsGlobalNamespace)
-            {
-                if (ns.ContainingNamespace != null && ns.ContainingNamespace.IsGlobalNamespace) { return ns.Name == "System"; }
-                ns = ns.ContainingNamespace;
-            }
-            return false;
-        }
-
-        /// <summary>
         /// Returns the action that looks for a test that exercises more than one method (Eager Test). For each assertion it takes
         /// the argument that holds what is checked (actual, value, condition, collection, or the action of ThrowsException) and
         /// collects the methods under test in it, directly or through the locals it refers to (see <see cref="CollectMethodsUnderTest"/>).
@@ -197,7 +182,7 @@ namespace TestSmells.Compendium.EagerTest
         /// </summary>
         private static bool IsMethodUnderTest(IInvocationOperation invocation)
         {
-            return !(invocation.Parent is IObjectOrCollectionInitializerOperation) && !IsSystemMethod(invocation.TargetMethod);
+            return !(invocation.Parent is IObjectOrCollectionInitializerOperation) && !TestUtils.IsSystemMethod(invocation.TargetMethod);
         }
 
         /// <summary>
@@ -219,7 +204,7 @@ namespace TestSmells.Compendium.EagerTest
                     return;
 
                 case IMethodReferenceOperation reference:
-                    if (!IsSystemMethod(reference.Method)) { methods.Add(reference.Method); }
+                    if (!TestUtils.IsSystemMethod(reference.Method)) { methods.Add(reference.Method); }
                     return;
 
                 case ILocalReferenceOperation local:
