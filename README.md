@@ -34,7 +34,7 @@ The analyzers target the MSTest 3.x assertion API (`Microsoft.VisualStudio.TestT
 ## Fixed Smells
 | Test smell      | Description                                                                               |
 |------------------------|------------------------------------------------------------------------------------|
-| Assertion Roulette     | Add message argument (fills in an empty one).        |
+| Assertion Roulette     | Add a placeholder message argument, `"TODO: message"` (fills in an empty one). Replace it with what the assertion checks.        |
 | Eager Test             | Extract the test into multiple tests.   |
 | Empty Test             | Add NotImplementedException (as the first statement of the test), so that the test fails until it is written.   |
 | Ignored Test           | Remove \[Ignore\] attribute.                                               |

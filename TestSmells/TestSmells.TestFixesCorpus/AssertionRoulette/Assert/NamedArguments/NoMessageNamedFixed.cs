@@ -12,9 +12,9 @@ namespace Corpus
         {
             string a = "abab";
             string b = "ab";
-            Assert.AreEqual(actual: 1, expected: 1, message: "message");
-            StringAssert.Contains(value: a, substring: b, comparisonType: StringComparison.Ordinal, message: "message");
-            Assert.IsTrue(condition: true, message: "message");
+            Assert.AreEqual(actual: 1, expected: 1, message: "TODO: message");
+            StringAssert.Contains(value: a, substring: b, comparisonType: StringComparison.Ordinal, message: "TODO: message");
+            Assert.IsTrue(condition: true, message: "TODO: message");
         }
     }
 }

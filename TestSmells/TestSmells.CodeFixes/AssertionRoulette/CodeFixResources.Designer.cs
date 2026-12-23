@@ -61,7 +61,7 @@ namespace TestSmells.AssertionRoulette {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Add message to assertion.
+        ///   Looks up a localized string similar to Add placeholder message to assertion.
         /// </summary>
         internal static string CodeFixTitle {
             get {

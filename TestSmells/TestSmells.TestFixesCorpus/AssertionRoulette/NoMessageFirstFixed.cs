@@ -10,7 +10,7 @@ namespace Corpus
         {
             double a = 1d;
             double b = 2d;
-            Assert.AreEqual(a, b, 0.1, "message");
+            Assert.AreEqual(a, b, 0.1, "TODO: message");
 
             double c = 1d;
             double d = 2d;

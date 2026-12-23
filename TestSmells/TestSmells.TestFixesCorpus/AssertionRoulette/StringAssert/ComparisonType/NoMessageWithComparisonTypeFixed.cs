@@ -12,9 +12,9 @@ namespace Corpus
         {
             string a = "abab";
             string b = "ab";
-            StringAssert.Contains(a, b, "message", StringComparison.Ordinal);
-            StringAssert.StartsWith(a, b, "message", StringComparison.Ordinal);
-            StringAssert.EndsWith(a, b, "message", StringComparison.Ordinal);
+            StringAssert.Contains(a, b, "TODO: message", StringComparison.Ordinal);
+            StringAssert.StartsWith(a, b, "TODO: message", StringComparison.Ordinal);
+            StringAssert.EndsWith(a, b, "TODO: message", StringComparison.Ordinal);
         }
     }
 }

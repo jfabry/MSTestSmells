@@ -168,7 +168,7 @@ namespace TestSmells.AssertionRoulette
             int startLine = startLinePosition.Line + 1; // Lines are zero-based, so we add 1 to get the 1-based line number
             // Characters are zero-based, so 1 is added to get the 1-based column number. The 2 more at the start, and the "- 1" that is
             // missing at the end, were set by commit e69d031 ("AssertionRoulette Fix Working Correctly"), which changed them from "+ 1"
-            // and "- 1" and did not say why. Counted from the opening quote of the "message" literal, they make the selection start two
+            // and "- 1" and did not say why. Counted from the opening quote of the inserted literal, they make the selection start two
             // columns after it and end after the closing quote, which is not what the arithmetic would give for the text between the
             // quotes. The selection has not been looked at in the editor since the fix was reworked (see CLAUDE.md): if it is off by
             // a character or two, start here.
@@ -189,9 +189,10 @@ namespace TestSmells.AssertionRoulette
         }
 
         /// <summary>
-        /// Gives the assertion the message "message": fills it in when the call has an empty one, otherwise adds the argument where
-        /// the overload with a message has it (before the StringComparison for the StringAssert overloads that have one), by name
-        /// when the call uses named arguments.
+        /// Gives the assertion the placeholder message "TODO: message", for the user to replace with what the assertion checks
+        /// (the fix cannot know that): fills it in when the call has an empty one, otherwise adds the argument where the overload
+        /// with a message has it (before the StringComparison for the StringAssert overloads that have one), by name when the call
+        /// uses named arguments.
         /// </summary>
         private async Task<Document> AddMessageParameterAsync(Document document, InvocationExpressionSyntax invocation, CancellationToken cancellationToken)
         {
@@ -202,7 +203,7 @@ namespace TestSmells.AssertionRoulette
             // The annotation marks the text that SelectText selects in the editor
             var message = LiteralExpression(
                                 SyntaxKind.StringLiteralExpression,
-                                Literal("message")).WithAdditionalAnnotations(new SyntaxAnnotation("MessageArgument"));
+                                Literal("TODO: message")).WithAdditionalAnnotations(new SyntaxAnnotation("MessageArgument"));
 
             var arguments = invocation.ArgumentList.Arguments;
             ArgumentSyntax emptyMessage = FindMessageArgument(operation, arguments);

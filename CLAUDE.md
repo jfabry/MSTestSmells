@@ -115,7 +115,7 @@ ObviousFail (replace with `Assert.Fail()`, see its bullet below), RedundantAsser
 EagerTest locates things via `Diagnostic.AdditionalLocations` (index 0 = test method, rest = assertion invocations).
 `_Replace/DefaultCodeFixProvider.cs` is the template and is incomplete on purpose (also excluded from compilation, like the analyzer template).
 
-The AssertionRoulette fix is the one fix tied to the Visual Studio host: after applying it, it selects the inserted `"message"` text in the active editor through `EnvDTE`/`Microsoft.VisualStudio.Shell` (hence those two package references — don't remove them). They are the **18.12.x (Visual Studio 2026) SDK packages** (`envdte`/`Shell.15.0` 18.12.1603): the project deliberately requires
+The AssertionRoulette fix is the one fix tied to the Visual Studio host: after applying it, it selects the inserted `"TODO: message"` text in the active editor through `EnvDTE`/`Microsoft.VisualStudio.Shell` (hence those two package references — don't remove them). They are the **18.12.x (Visual Studio 2026) SDK packages** (`envdte`/`Shell.15.0` 18.12.1603): the project deliberately requires
 VS 2026 **18.12+** for the in-editor experience, matching the version it is tested on. The assembly version is 18.0.0.0 across all 18.x packages, and NuGet's 18.x series
 starts at 18.11 (no 18.7 etc.). The 18.12 versions have none of the vulnerable transitive dependencies (`MessagePack`, `Microsoft.IO.Redist`, `System.Text.Json`)
 that the 17.7 versions pulled in (18.11 still dragged in a vulnerable `MessagePack` 2.5.302, so don't go below 18.12 without re-checking). The test project references `System.Security.Cryptography.Pkcs` with a floating version (`10.*`, 10.0.16 at the moment) to override a vulnerable
@@ -298,7 +298,7 @@ nuget.org source still applies).
   SleepyTest does not (its analyzer only registers `OperationKind.Invocation`), nor does MysteryGuest (it looks at the `IInvocationOperation`s and `IObjectCreationOperation`s of the method).
 - AssertionRoulette decides per call (`HasMessage`), not per overload: the call must pass the parameter named `message`, wherever it is (the
   `StringAssert.Contains/StartsWith/EndsWith` overloads with a `StringComparison` have it before that, so it is not always last), and a constant null, empty or
-  white-space message, or `string.Empty`, counts as none. The code fix follows the same facts: it fills in an empty message, otherwise it adds `"message"`
+  white-space message, or `string.Empty`, counts as none. The code fix follows the same facts: it fills in an empty message, otherwise it adds one, `"TODO: message"` in both cases (a placeholder for the user to replace: the analyzer accepts it, the maintainer's choice, CR-04),
   where the overload that has one puts it (found by comparing parameter lists, `MessageIndex`), and by name when the call has named arguments (a positional
   argument after out-of-order named ones does not compile).
 - DuplicateAssert groups the assertions of a test by `AssertionKey`: the same assertion method (any overload) with arguments that `OperationKey` finds equivalent, leaving out the
