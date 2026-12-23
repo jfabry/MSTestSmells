@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.ConditionalTest {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Test methods should not have conditional logic..
+        ///   Looks up a localized string similar to Test methods should not have conditional logic: an if or ?:, a switch, or a for, while or do loop. A foreach loop is not reported..
         /// </summary>
         internal static string AnalyzerDescription {
             get {
