@@ -19,7 +19,7 @@ The analyzers target the MSTest 3.x assertion API (`Microsoft.VisualStudio.TestT
 | Assertion Roulette     | The test has more than one assert, and some of them have no message (or a null, empty or white-space one, also `string.Empty`). |
 | Conditional Test Logic | The test has an `if` or `?:`, a `switch` (statement or expression), or a `for`, `while` or `do` loop. An `else if` chain counts once; `foreach` is not reported. |
 | Duplicate Assert       | The test repeats an assertion within the same test method: the same assertion method with equivalent arguments (with or without a message; `Fail` and `Inconclusive` check no condition). Assertions that check the same condition with different values are not reported. |
-| Eager Test             | The test has multiple assertions, and they check the results of more than one method (a method is the call that produces the checked value, not the calls that only prepare it). |
+| Eager Test             | The test has multiple assertions, and they check the results of more than one method (a method is the call that produces the checked value, not the calls that only prepare it; helpers declared in the test class or its base classes, and local functions, do not count, but what is passed to them does). |
 | Empty Test             | The test contains no executable statements: its body is empty, or only has statements that do nothing (`;`, `return;`, an empty block, a local declared without a value or set to a constant). |
 | Exception Handling     | The test throws an exception or catches one (a `try` with a `catch`). Not reported: a `try`/`finally` without `catch`, a `throw` in the action of `Assert.ThrowsException`, and `throw new NotImplementedException()`. |
 | General Fixture        | The setup fixture sets up variables (fields or auto-properties, also in a helper or a base class) that a test does not use. What a test uses includes what its helpers and properties use, and what a variable was set up from (`_sut = new Sut(_mock)` uses `_mock`). Ignored tests are not compared. |
@@ -35,7 +35,7 @@ The analyzers target the MSTest 3.x assertion API (`Microsoft.VisualStudio.TestT
 | Test smell      | Description                                                                               |
 |------------------------|------------------------------------------------------------------------------------|
 | Assertion Roulette     | Add a placeholder message argument, `"TODO: message"` (fills in an empty one). Replace it with what the assertion checks.        |
-| Eager Test             | Extract the test into multiple tests.   |
+| Eager Test             | Extract the test into multiple tests, one per assertion. You may want to merge the ones that check the same method.   |
 | Empty Test             | Add NotImplementedException (as the first statement of the test), so that the test fails until it is written.   |
 | Ignored Test           | Remove \[Ignore\] attribute.                                               |
 | Magic Number Test      | Extract local constant.                          |

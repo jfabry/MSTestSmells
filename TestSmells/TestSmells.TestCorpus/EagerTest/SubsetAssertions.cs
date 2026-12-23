@@ -37,7 +37,7 @@ namespace Corpus
             CollectionAssert.IsSubsetOf(c.Search(), c.Recent());
         }
 
-        // Only Search is tested here, but either side can be the result, so the helper that builds the other one counts.
+        // Either side can be the result, so both are looked at; the helper of the test class that builds one of them does not count.
         [TestMethod]
         public void HelperOnTheOtherSide()
         {

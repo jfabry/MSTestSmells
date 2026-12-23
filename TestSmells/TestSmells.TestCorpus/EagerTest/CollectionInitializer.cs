@@ -10,16 +10,16 @@ namespace Corpus
         {
             var bag = new EagerTest_CollectionInitializer_Bag { 1, 2 };
 
-            Assert.AreEqual(0, Count(bag));
+            Assert.AreEqual(0, bag.Count());
             Assert.IsNotNull(bag);
         }
 
-        private static int Count(EagerTest_CollectionInitializer_Bag bag) => 0;
     }
 
     public class EagerTest_CollectionInitializer_Bag : System.Collections.IEnumerable
     {
         public void Add(int item) { }
+        public int Count() => 0;
         public System.Collections.IEnumerator GetEnumerator() => null;
     }
 }

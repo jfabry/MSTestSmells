@@ -8,10 +8,13 @@ namespace Corpus
         [TestMethod]
         public void TestMethod1()
         {
-            Assert.AreEqual(0, Get<int>());
-            Assert.AreEqual("", Get<string>());
+            Assert.AreEqual(0, EagerTest_GenericInstantiations_Source.Get<int>());
+            Assert.AreEqual("", EagerTest_GenericInstantiations_Source.Get<string>());
         }
+    }
 
-        private static TValue Get<TValue>() => default;
+    public static class EagerTest_GenericInstantiations_Source
+    {
+        public static TValue Get<TValue>() => default;
     }
 }

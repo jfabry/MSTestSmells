@@ -90,7 +90,7 @@ namespace TestSmells.Test.EagerTest
                 Diag(Smell, At(11, 21, 11, 32), "TestMethod1", "IsValid, Add")
                     .WithAdditionalLocation(At(11, 21, 11, 32))  // method name
                     .WithAdditionalLocation(At(15, 13, 15, 47))  // 1st assert
-                    .WithAdditionalLocation(At(16, 13, 16, 50))); // 2nd assert
+                    .WithAdditionalLocation(At(16, 13, 16, 52))); // 2nd assert
 
         // The same through a local: in var o = c.Build(); Assert.IsTrue(o.IsValid()); the local is only what IsValid() is called on
         // (TestMethod1, no diagnostic). But the value of a local that is checked, as in r.Size after var r = c.Run(), is the result of
@@ -179,7 +179,8 @@ namespace TestSmells.Test.EagerTest
                     .WithAdditionalLocation(At(29, 13, 29, 34))); // 2nd assert
 
         // IsSubsetOf and IsNotSubsetOf count, and both their arguments are checked values: the subset or the superset can be the
-        // result. So the helper in HelperOnTheOtherSide counts too, and one subset assertion is still one (OneSubsetAssertion).
+        // result. One subset assertion is still one (OneSubsetAssertion), and a helper of the test class on one side does not count
+        // (HelperOnTheOtherSide).
         [TestMethod]
         public Task SubsetAssertionsCount() =>
             VerifyAsync(Smell, Source("SubsetAssertions.cs"),
@@ -190,11 +191,17 @@ namespace TestSmells.Test.EagerTest
                 Diag(Smell, At(23, 21, 23, 44), "SubsetAndOtherAssertion", "Search, Count")
                     .WithAdditionalLocation(At(23, 21, 23, 44))
                     .WithAdditionalLocation(At(27, 13, 27, 61))
-                    .WithAdditionalLocation(At(28, 13, 28, 42)),
-                Diag(Smell, At(42, 21, 42, 41), "HelperOnTheOtherSide", "Search, Allowed")
-                    .WithAdditionalLocation(At(42, 21, 42, 41))
-                    .WithAdditionalLocation(At(46, 13, 46, 63))
-                    .WithAdditionalLocation(At(47, 13, 47, 41)));
+                    .WithAdditionalLocation(At(28, 13, 28, 42)));
+
+        // A helper of the test is not a method under test: a method of the test class or of its base classes, a local function, also
+        // as a method group. It is looked through to what is passed to it, but not into its body.
+        [TestMethod]
+        public Task HelpersOfTheTestAreLookedThrough() =>
+            VerifyAsync(Smell, Source("TestClassHelpers.cs"),
+                Diag(Smell, At(27, 21, 27, 52), "HelperAroundTheMethodsUnderTest", "Add, Subtract")
+                    .WithAdditionalLocation(At(27, 21, 27, 52))  // method name
+                    .WithAdditionalLocation(At(31, 13, 31, 54))  // 1st assert
+                    .WithAdditionalLocation(At(32, 13, 32, 59))); // 2nd assert
 
         // Assert.Fail checks nothing, so a test with one other assertion is not looked at, even if that one assertion has two methods in it.
         [TestMethod]

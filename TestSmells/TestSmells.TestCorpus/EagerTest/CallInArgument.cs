@@ -11,15 +11,14 @@ namespace Corpus
         {
             var c = new EagerTest_CallInArgument_Calc();
 
-            Assert.AreEqual(5, c.Add(Make(2), 3));
-            Assert.AreEqual(7, c.Add(Make(4), 3));
+            Assert.AreEqual(5, c.Add(c.Make(2), 3));
+            Assert.AreEqual(7, c.Add(c.Make(4), 3));
         }
-
-        private static int Make(int n) => n;
     }
 
     public class EagerTest_CallInArgument_Calc
     {
         public int Add(int a, int b) => a + b;
+        public int Make(int n) => n;
     }
 }

@@ -13,16 +13,15 @@ namespace Corpus
             var c = new EagerTest_OutermostCallsOnly_Calc();
 
             Assert.IsTrue(c.Build().IsValid());
-            Assert.AreEqual(5, c.Add(Make(2), 3));
+            Assert.AreEqual(5, c.Add(c.Make(2), 3));
         }
-
-        private static int Make(int n) => n;
     }
 
     public class EagerTest_OutermostCallsOnly_Calc
     {
         public EagerTest_OutermostCallsOnly_Calc Build() => this;
         public bool IsValid() => true;
+        public int Make(int n) => n;
         public int Add(int a, int b) => a + b;
     }
 }
