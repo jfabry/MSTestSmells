@@ -118,7 +118,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="AnalyzerDescription" xml:space="preserve">
-    <value>A field or property that a [TestInitialize] method sets (directly, or through a method it calls) should be used by every test of the class.</value>
+    <value>A field or property that the setup of a test class sets (its constructor, a [TestInitialize] or [ClassInitialize] method, or a method that these call) should be used by every test of the class.</value>
     <comment>An optional longer localizable description of the diagnostic.</comment>
   </data>
   <data name="AnalyzerMessageFormat" xml:space="preserve">

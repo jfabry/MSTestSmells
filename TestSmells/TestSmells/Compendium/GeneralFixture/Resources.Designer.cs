@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.GeneralFixture {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A field or property that a [TestInitialize] method sets (directly, or through a method it calls) should be used by every test of the class..
+        ///   Looks up a localized string similar to A field or property that the setup of a test class sets (its constructor, a [TestInitialize] or [ClassInitialize] method, or a method that these call) should be used by every test of the class..
         /// </summary>
         internal static string AnalyzerDescription {
             get {

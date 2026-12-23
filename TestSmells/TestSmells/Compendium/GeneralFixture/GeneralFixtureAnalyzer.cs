@@ -31,23 +31,25 @@ namespace TestSmells.Compendium.GeneralFixture
             if (initTestMethodAttr is null) { return; }
             // Without the Ignore attribute no test is left out for being ignored.
             var ignoreAttr = context.Compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.IgnoreAttribute");
+            // Without the ClassInitialize attribute there are no such methods to look at.
+            var classInitAttr = context.Compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.ClassInitializeAttribute");
 
             // What each method refers to and assigns, shared by the classes of the compilation (a base class is read once).
             var methodFacts = new ConcurrentDictionary<IMethodSymbol, MethodFacts>(SymbolEqualityComparer.Default);
 
-            context.RegisterSymbolAction(AnalyzeClass(testClassAttr, initTestMethodAttr, testMethodAttr, ignoreAttr, methodFacts), SymbolKind.NamedType);
+            context.RegisterSymbolAction(AnalyzeClass(testClassAttr, initTestMethodAttr, classInitAttr, testMethodAttr, ignoreAttr, methodFacts), SymbolKind.NamedType);
         }
 
         /// <summary>
-        /// Returns the action for a type: for a [TestClass] (that is not [Ignore]d, nor has an [Ignore]d base class) it finds what the [TestInitialize] methods of the
-        /// class and of its base classes set up, and reports, for every test declared in the class that is not [Ignore]d, each
+        /// Returns the action for a type: for a [TestClass] (that is not [Ignore]d, nor has an [Ignore]d base class) it finds what the setup of the
+        /// class sets (see <see cref="SetupMethods"/>), and reports, for every test declared in the class that is not [Ignore]d, each
         /// assignment of a fixture member that the test does not use, at that assignment (a member assigned twice is reported twice).
         /// A test uses a member when it refers to it, in its own body or in the methods and property accessors it reaches in the
         /// class and its base classes, or when it uses a member that the member was set up from (<c>_sut = new Sut(_mock)</c> makes
         /// a use of _sut a use of _mock). Other classes are skipped.
         /// </summary>
         private static Action<SymbolAnalysisContext> AnalyzeClass(INamedTypeSymbol testClassAttr, INamedTypeSymbol initTestMethodAttr,
-            INamedTypeSymbol testMethodAttr, INamedTypeSymbol ignoreAttr, ConcurrentDictionary<IMethodSymbol, MethodFacts> methodFacts)
+            INamedTypeSymbol classInitAttr, INamedTypeSymbol testMethodAttr, INamedTypeSymbol ignoreAttr, ConcurrentDictionary<IMethodSymbol, MethodFacts> methodFacts)
         {
             return (SymbolAnalysisContext context) =>
             {
@@ -61,31 +63,26 @@ namespace TestSmells.Compendium.GeneralFixture
 
                 var fixture = new Fixture(context.Compilation, classSymbol, methodFacts);
 
-                // MSTest runs the [TestInitialize] method of every class in the hierarchy before each test. One in a class without
-                // source (a base class from another assembly) has no code to look at.
-                var initMethods = fixture.Hierarchy.Where(type => type.DeclaringSyntaxReferences.Length > 0)
-                    .SelectMany(type => type.GetMembers().OfType<IMethodSymbol>())
-                    .Where(method => TestUtils.AttributeIsInSymbol(initTestMethodAttr, method))
-                    .ToList();
-                if (initMethods.Count == 0) { return; }
+                var setupMethods = SetupMethods(fixture, initTestMethodAttr, classInitAttr);
+                if (setupMethods.Count == 0) { return; }
 
                 var tests = classSymbol.GetMembers().OfType<IMethodSymbol>()
                     .Where(method => TestUtils.AttributeIsInSymbol(testMethodAttr, method) && !IsIgnored(ignoreAttr, method))
                     .ToList();
                 if (tests.Count == 0) { return; }
 
-                // The assignments of fixture members that the init methods make, directly or in the methods they call
+                // The assignments of fixture members that the setup methods make, directly or in the methods they call
                 var setups = new List<Setup>();
-                foreach (var initMethod in initMethods)
+                foreach (var setupMethod in setupMethods)
                 {
-                    foreach (var facts in fixture.Reach(new[] { initMethod }))
+                    foreach (var facts in fixture.Reach(new[] { setupMethod }))
                     {
                         foreach (var assignment in facts.Assignments)
                         {
                             var member = assignment.Targets.FirstOrDefault(fixture.IsMember);
                             if (member == null) { continue; }
                             if (setups.Any(s => s.Assignment.Location == assignment.Location && TestUtils.SymbolEquals(s.Member, member))) { continue; }
-                            setups.Add(new Setup(member, assignment, initMethod));
+                            setups.Add(new Setup(member, assignment, setupMethod));
                         }
                     }
                 }
@@ -97,11 +94,49 @@ namespace TestSmells.Compendium.GeneralFixture
                     var used = UsedMembers(fixture, test, setupsOfMember);
                     foreach (var setup in setups.Where(s => !used.Contains(s.Member)))
                     {
-                        var diagnostic = Diagnostic.Create(Rule, setup.Assignment.Location, properties: TestUtils.ImmProperty("MethodName", setup.InitMethod.ToString()), setup.Member.Name, test.Name);
+                        var diagnostic = Diagnostic.Create(Rule, setup.Assignment.Location, properties: TestUtils.ImmProperty("MethodName", setup.SetupMethod.ToString()), setup.Member.Name, test.Name);
                         context.ReportDiagnostic(diagnostic);
                     }
                 }
             };
+        }
+
+        /// <summary>
+        /// The methods that MSTest runs to set up the tests of the class, from each class of the hierarchy that has code (a base
+        /// class from another assembly has none to look at): the constructor without parameters, which the test object is made
+        /// with, the [TestInitialize] methods, which run before each test, and the [ClassInitialize] methods, which run once before
+        /// the tests (see <see cref="IsClassInitializeOf"/>). Constructors with parameters only count when one of these calls them
+        /// (<c>: base(x)</c>). Field initializers are not setup: they often only hold shared values.
+        /// </summary>
+        private static List<IMethodSymbol> SetupMethods(Fixture fixture, INamedTypeSymbol initTestMethodAttr, INamedTypeSymbol classInitAttr)
+        {
+            var classSymbol = fixture.Hierarchy[0];
+            var setupMethods = new List<IMethodSymbol>();
+            foreach (var type in fixture.Hierarchy.Where(type => type.DeclaringSyntaxReferences.Length > 0))
+            {
+                setupMethods.AddRange(type.InstanceConstructors.Where(constructor => constructor.Parameters.Length == 0 && !constructor.IsImplicitlyDeclared));
+                setupMethods.AddRange(type.GetMembers().OfType<IMethodSymbol>().Where(method =>
+                    TestUtils.AttributeIsInSymbol(initTestMethodAttr, method) || IsClassInitializeOf(method, classSymbol, classInitAttr)));
+            }
+            return setupMethods;
+        }
+
+        /// <summary>
+        /// True for a [ClassInitialize] method that MSTest runs for the test class: one of the class itself, or one of a base class
+        /// that says <c>InheritanceBehavior.BeforeEachDerivedClass</c>.
+        /// </summary>
+        private static bool IsClassInitializeOf(IMethodSymbol method, INamedTypeSymbol classSymbol, INamedTypeSymbol classInitAttr)
+        {
+            if (classInitAttr is null || !TestUtils.AttributeIsInSymbol(classInitAttr, method)) { return false; }
+
+            return TestUtils.SymbolEquals(method.ContainingType, classSymbol)
+                || method.GetAttributes().SelectMany(attribute => attribute.ConstructorArguments).Any(IsBeforeEachDerivedClass);
+        }
+
+        private static bool IsBeforeEachDerivedClass(TypedConstant argument)
+        {
+            return argument.Type != null && argument.Type.GetMembers("BeforeEachDerivedClass").OfType<IFieldSymbol>()
+                .Any(field => Equals(field.ConstantValue, argument.Value));
         }
 
         private static bool IsIgnored(INamedTypeSymbol ignoreAttr, ISymbol symbol)
@@ -111,7 +146,7 @@ namespace TestSmells.Compendium.GeneralFixture
 
         /// <summary>
         /// The members that the test uses: what it refers to itself or through the methods it reaches, and, for each such member that
-        /// the init methods assign, what is referred to in the value that it is assigned from (also through the methods reached there).
+        /// the setup methods assign, what is referred to in the value that it is assigned from (also through the methods reached there).
         /// </summary>
         private static HashSet<ISymbol> UsedMembers(Fixture fixture, IMethodSymbol test, Dictionary<ISymbol, List<Setup>> setupsOfMember)
         {
@@ -141,24 +176,25 @@ namespace TestSmells.Compendium.GeneralFixture
             return used;
         }
 
-        /// <summary>An assignment to a fixture member in an init method, or in a method that it calls.</summary>
+        /// <summary>An assignment to a fixture member in a setup method, or in a method that it calls.</summary>
         private sealed class Setup
         {
-            public Setup(ISymbol member, Assignment assignment, IMethodSymbol initMethod)
+            public Setup(ISymbol member, Assignment assignment, IMethodSymbol setupMethod)
             {
                 Member = member;
                 Assignment = assignment;
-                InitMethod = initMethod;
+                SetupMethod = setupMethod;
             }
 
             public ISymbol Member { get; }
             public Assignment Assignment { get; }
-            public IMethodSymbol InitMethod { get; }
+            public IMethodSymbol SetupMethod { get; }
         }
 
         /// <summary>
-        /// A test class, with what is needed to follow a test or an init method into the other methods of the class: the class and its
-        /// base classes, the fields and auto-properties that they declare (the fixture members), and the facts about each method.
+        /// A test class, with what is needed to follow a test or a setup method into the other methods of the class: the class and its
+        /// base classes, the fields and auto-properties that they declare (the fixture members, a <c>TestContext</c> excepted), and
+        /// the facts about each method.
         /// </summary>
         private sealed class Fixture
         {
@@ -181,11 +217,18 @@ namespace TestSmells.Compendium.GeneralFixture
                     if (type.DeclaringSyntaxReferences.Length > 0) { typesInSource.Add(type.OriginalDefinition); }
                     foreach (var field in type.GetMembers().OfType<IFieldSymbol>())
                     {
+                        // Keeping the TestContext that MSTest hands over is not setting up a fixture.
+                        if (IsTestContext(field.Type)) { continue; }
                         members.Add(field.OriginalDefinition);
                         // The backing field of an auto-property stands for the property.
                         if (field.AssociatedSymbol is IPropertySymbol property) { members.Add(property.OriginalDefinition); }
                     }
                 }
+            }
+
+            private static bool IsTestContext(ITypeSymbol type)
+            {
+                return type.Name == "TestContext" && type.ContainingNamespace?.ToDisplayString() == "Microsoft.VisualStudio.TestTools.UnitTesting";
             }
 
             public bool IsMember(ISymbol symbol)

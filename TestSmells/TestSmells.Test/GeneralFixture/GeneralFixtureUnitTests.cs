@@ -1,4 +1,5 @@
-﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
+﻿using Microsoft.CodeAnalysis.Testing;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Threading.Tasks;
 using static TestSmells.Test.SmellVerifier;
 
@@ -36,6 +37,58 @@ namespace TestSmells.Test.GeneralFixture
         [TestMethod]
         public Task AssignmentToAFieldOfAnotherClassIsNotAFixtureField() =>
             VerifyAsync(Smell, Source("FieldOfAnotherClass.cs"));
+
+        // Setup is also the constructor without parameters, and a constructor that it calls, and [ClassInitialize] methods, of a
+        // base class only with BeforeEachDerivedClass. Not a field initializer, nor a constructor that nothing calls. The compiler
+        // errors are the TestContext of the [ClassInitialize] signatures, which this compilation does not have (see
+        // MysteryGuestSetupUnitTests.ClassInitialize).
+        [TestMethod]
+        public Task ConstructorsAndClassInitializeAreSetup() =>
+            VerifyAsync(Smell, Source("ConstructorAndClassInitialize.cs"),
+                Diag(Smell, At(18, 13, 18, 31), "_mailer", "TestMethod1"),
+                Diag(Smell, At(31, 13, 31, 35), "_database", "TestMethod1"),
+                Diag(Smell, At(61, 13, 61, 25), "_name", "TestMethod1"),
+                Diag(Smell, At(67, 13, 67, 27), "_each", "TestMethod1"),
+                DiagnosticResult.CompilerError("CS0246").WithSpan(28, 34, 28, 45).WithArguments("TestContext"),
+                DiagnosticResult.CompilerError("CS0246").WithSpan(48, 38, 48, 49).WithArguments("TestContext"),
+                DiagnosticResult.CompilerError("CS0246").WithSpan(65, 38, 65, 49).WithArguments("TestContext"));
+
+        // Keeping the TestContext that MSTest hands over is not setup; a type with that name in another namespace is a fixture
+        // member like any other. The compilation of the tests has no TestContext (see above), so the source declares a stand-in.
+        [TestMethod]
+        public Task AStoredTestContextIsNotSetup() =>
+            VerifyAsync(Smell, @"using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Microsoft.VisualStudio.TestTools.UnitTesting
+{
+    public class TestContext { }
+}
+
+namespace Database
+{
+    public class TestContext { }
+}
+
+namespace Corpus
+{
+    [TestClass]
+    public class StoredTestContext
+    {
+        private static TestContext _context;
+        private Database.TestContext _database;
+
+        [ClassInitialize]
+        public static void Start(TestContext context) => _context = context;
+
+        [TestInitialize]
+        public void Setup() => _database = new Database.TestContext();
+
+        [TestMethod]
+        public void TestMethod1() => Assert.IsTrue(true);
+    }
+}
+",
+                Diag(Smell, At(25, 32, 25, 70), "_database", "TestMethod1"));
 
         // A method of another class is not followed (the class is not the test class or one of its base classes): a use of an
         // internal or public member through it is not seen, so the member is reported as not used.
