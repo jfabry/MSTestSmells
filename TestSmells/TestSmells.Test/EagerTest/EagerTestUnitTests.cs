@@ -155,7 +155,8 @@ namespace TestSmells.Test.EagerTest
                     .WithAdditionalLocation(At(29, 13, 29, 37))); // 2nd assert
 
         // The call under test of ThrowsException is the one in its action argument: Parse and Format are two methods (TestMethod1),
-        // Parse twice is one (TestMethod2, no diagnostic), and the action can be a method group (TestMethod3).
+        // Parse twice is one (TestMethod2, no diagnostic), and the action can be a method group (TestMethod3). ThrowsException itself
+        // is not a method under test when the exception it returns is checked (TestMethod4, no diagnostic).
         [TestMethod]
         public Task ThrowsExceptionActionIsFollowed() =>
             VerifyAsync(Smell, Source("ThrowsExceptionAction.cs"),
@@ -167,6 +168,7 @@ namespace TestSmells.Test.EagerTest
                     .WithAdditionalLocation(At(31, 21, 31, 32))  // method name
                     .WithAdditionalLocation(At(35, 13, 35, 63))  // 1st assert
                     .WithAdditionalLocation(At(36, 13, 36, 61))); // 2nd assert
+
 
         // Only what is assigned before an assertion counts for it: r = c.Mul(1, 2) after the last assertion is not checked
         // (TestMethod1, no diagnostic); before the second one it is (TestMethod2).

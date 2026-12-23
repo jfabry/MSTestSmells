@@ -142,11 +142,12 @@ namespace TestSmells.Compendium.EagerTest
                 if (assertions.Count(a => GetAssertionValueArguments(a).Any()) <= 1) { return; }
 
                 var testClass = context.OwningSymbol.ContainingType;
+                Func<IMethodSymbol, bool> canBeUnderTest = method => CanBeUnderTest(method, testClass, relevantAssertions);
                 var methods = new List<IMethodSymbol>();
                 var visited = new HashSet<IOperation>();
                 foreach (var argValue in assertions.SelectMany(GetAssertionValueArguments))
                 {
-                    CollectMethodsUnderTest(argValue, testClass, locals, visited, methods);
+                    CollectMethodsUnderTest(argValue, canBeUnderTest, locals, visited, methods);
                 }
 
                 var methodNames = DistinctMethodNames(methods);
@@ -184,18 +185,19 @@ namespace TestSmells.Compendium.EagerTest
         /// A call is a method under test unless it is the Add call that a collection initializer makes for each element, which is
         /// not a call written by the test, or it calls a method that cannot be one (see <see cref="CanBeUnderTest"/>).
         /// </summary>
-        private static bool IsMethodUnderTest(IInvocationOperation invocation, INamedTypeSymbol testClass)
+        private static bool IsMethodUnderTest(IInvocationOperation invocation, Func<IMethodSymbol, bool> canBeUnderTest)
         {
-            return !(invocation.Parent is IObjectOrCollectionInitializerOperation) && CanBeUnderTest(invocation.TargetMethod, testClass);
+            return !(invocation.Parent is IObjectOrCollectionInitializerOperation) && canBeUnderTest(invocation.TargetMethod);
         }
 
         /// <summary>
-        /// Not a System method (System.IO, System.Linq, ... whichever assembly defines it), and not a helper of the test: a method
-        /// declared in the test class or in one of its base classes, a local function too.
+        /// Not a System method (System.IO, System.Linq, ... whichever assembly defines it), not an assertion (the exception that
+        /// ThrowsException returns comes from the call in its action), and not a helper of the test: a method declared in the test
+        /// class or in one of its base classes, a local function too.
         /// </summary>
-        private static bool CanBeUnderTest(IMethodSymbol method, INamedTypeSymbol testClass)
+        private static bool CanBeUnderTest(IMethodSymbol method, INamedTypeSymbol testClass, HashSet<IMethodSymbol> assertions)
         {
-            if (TestUtils.IsSystemMethod(method)) { return false; }
+            if (TestUtils.IsSystemMethod(method) || TestUtils.MethodIsInList(method, assertions)) { return false; }
 
             for (var type = testClass; type != null; type = type.BaseType)
             {
@@ -207,30 +209,30 @@ namespace TestSmells.Compendium.EagerTest
         /// <summary>
         /// Adds the methods under test that the operation, the value an assertion checks, comes from. A method under test is the
         /// outermost call that produces the value: what it is called on and its arguments only prepare it, so in
-        /// <c>c.Build().IsValid()</c> and in <c>c.Add(Make(2), 3)</c> the methods are IsValid and Add. A System method, a helper of
-        /// the test (see <see cref="CanBeUnderTest"/>) and the Add of a collection initializer are looked through instead: the
-        /// calls in them count (the lambda of <c>items.All(i => c.Check(i))</c>, the start of <c>c.Run().ToString()</c>, the
-        /// argument of <c>Round(c.Add(1, 2))</c> with a Round of the test class). What a helper calls in its own body is not seen.
+        /// <c>c.Build().IsValid()</c> and in <c>c.Add(Make(2), 3)</c> the methods are IsValid and Add. A System method, an assertion,
+        /// a helper of the test (see <see cref="CanBeUnderTest"/>) and the Add of a collection initializer are looked through
+        /// instead: the calls in them count (the lambda of <c>items.All(i => c.Check(i))</c>, the start of <c>c.Run().ToString()</c>,
+        /// the argument of <c>Round(c.Add(1, 2))</c> with a Round of the test class). What a helper calls in its own body is not seen.
         /// A method group (as in <c>Assert.ThrowsException&lt;E&gt;(c.Run)</c>) is the method it names, if that can be under test.
         /// A local is replaced by the values assigned to it before this place (the same for the locals in those values, and so
         /// on), each assignment looked at once; the declarations of a lambda body are not looked at, only what refers to them.
         /// </summary>
-        private static void CollectMethodsUnderTest(IOperation operation, INamedTypeSymbol testClass, LocalValues locals, HashSet<IOperation> visited, List<IMethodSymbol> methods)
+        private static void CollectMethodsUnderTest(IOperation operation, Func<IMethodSymbol, bool> canBeUnderTest, LocalValues locals, HashSet<IOperation> visited, List<IMethodSymbol> methods)
         {
             switch (operation)
             {
-                case IInvocationOperation invocation when IsMethodUnderTest(invocation, testClass):
+                case IInvocationOperation invocation when IsMethodUnderTest(invocation, canBeUnderTest):
                     methods.Add(invocation.TargetMethod);
                     return;
 
                 case IMethodReferenceOperation reference:
-                    if (CanBeUnderTest(reference.Method, testClass)) { methods.Add(reference.Method); }
+                    if (canBeUnderTest(reference.Method)) { methods.Add(reference.Method); }
                     return;
 
                 case ILocalReferenceOperation local:
                     foreach (var value in locals.ValuesBefore(local.Local, local.Syntax.SpanStart))
                     {
-                        if (visited.Add(value)) { CollectMethodsUnderTest(value, testClass, locals, visited, methods); }
+                        if (visited.Add(value)) { CollectMethodsUnderTest(value, canBeUnderTest, locals, visited, methods); }
                     }
                     return;
 
@@ -240,7 +242,7 @@ namespace TestSmells.Compendium.EagerTest
 
             foreach (var child in operation.ChildOperations)
             {
-                CollectMethodsUnderTest(child, testClass, locals, visited, methods);
+                CollectMethodsUnderTest(child, canBeUnderTest, locals, visited, methods);
             }
         }
 

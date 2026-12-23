@@ -35,6 +35,16 @@ namespace Corpus
             Assert.ThrowsException<ArgumentException>(c.Boom1);
             Assert.ThrowsException<FormatException>(c.Boom2);
         }
+
+        // Checking the exception that ThrowsException returns is checking what Parse threw: one method.
+        [TestMethod]
+        public void TestMethod4()
+        {
+            var c = new EagerTest_ThrowsExceptionAction_Calc();
+
+            var error = Assert.ThrowsException<ArgumentException>(() => c.Parse(null));
+            Assert.AreEqual("empty", error.Message);
+        }
     }
 
     public class EagerTest_ThrowsExceptionAction_Calc
