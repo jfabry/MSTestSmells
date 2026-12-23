@@ -178,6 +178,24 @@ namespace TestSmells.Test.EagerTest
                     .WithAdditionalLocation(At(27, 13, 27, 34))  // 1st assert
                     .WithAdditionalLocation(At(29, 13, 29, 34))); // 2nd assert
 
+        // IsSubsetOf and IsNotSubsetOf count, and both their arguments are checked values: the subset or the superset can be the
+        // result. So the helper in HelperOnTheOtherSide counts too, and one subset assertion is still one (OneSubsetAssertion).
+        [TestMethod]
+        public Task SubsetAssertionsCount() =>
+            VerifyAsync(Smell, Source("SubsetAssertions.cs"),
+                Diag(Smell, At(13, 21, 13, 40), "TwoSubsetAssertions", "Search, Recent")
+                    .WithAdditionalLocation(At(13, 21, 13, 40))  // method name
+                    .WithAdditionalLocation(At(17, 13, 17, 60))  // 1st assert
+                    .WithAdditionalLocation(At(18, 13, 18, 60)), // 2nd assert
+                Diag(Smell, At(23, 21, 23, 44), "SubsetAndOtherAssertion", "Search, Count")
+                    .WithAdditionalLocation(At(23, 21, 23, 44))
+                    .WithAdditionalLocation(At(27, 13, 27, 61))
+                    .WithAdditionalLocation(At(28, 13, 28, 42)),
+                Diag(Smell, At(42, 21, 42, 41), "HelperOnTheOtherSide", "Search, Allowed")
+                    .WithAdditionalLocation(At(42, 21, 42, 41))
+                    .WithAdditionalLocation(At(46, 13, 46, 63))
+                    .WithAdditionalLocation(At(47, 13, 47, 41)));
+
         // Assert.Fail checks nothing, so a test with one other assertion is not looked at, even if that one assertion has two methods in it.
         [TestMethod]
         public Task FailIsNotAnAssertionToCount() =>

@@ -22,8 +22,8 @@ namespace TestSmells.Compendium.EagerTest
 
 
         // The parameters that hold what an assertion checks. "action" is the call that Assert.ThrowsException expects to throw.
-        // CollectionAssert.IsSubsetOf and IsNotSubsetOf compare a "subset" and a "superset", which are not in this list: like Fail
-        // they have no value argument, so they do not count as an assertion and the calls in their arguments are not collected.
+        // CollectionAssert.IsSubsetOf and IsNotSubsetOf have two: either the "subset" or the "superset" can be the result that is
+        // checked ("all I got is allowed", "I got at least these"), and nothing says which one is.
         private static readonly string[] ParamNames =
         {
             "actual",
@@ -31,6 +31,8 @@ namespace TestSmells.Compendium.EagerTest
             "condition",
             "collection",
             "action",
+            "subset",
+            "superset",
         };
 
 
@@ -121,13 +123,13 @@ namespace TestSmells.Compendium.EagerTest
 
         /// <summary>
         /// Returns the action that looks for a test that exercises more than one method (Eager Test). For each assertion it takes
-        /// the argument that holds what is checked (actual, value, condition, collection, or the action of ThrowsException) and
-        /// collects the methods under test in it, directly or through the locals it refers to (see <see cref="CollectMethodsUnderTest"/>).
-        /// Only an assertion that has such an argument counts. Fail and Inconclusive check nothing and have none, and neither have
-        /// IsSubsetOf and IsNotSubsetOf (they compare a subset and a superset), so these four do not count. A test with at most one
-        /// other assertion is not looked at. Methods are compared by their containing type and name, so the overloads of a method, and the
-        /// instantiations of a generic one, count as one. If more than one remains, it reports at the test method, with the test method
-        /// and then all the assertions as additional locations.
+        /// the arguments that hold what is checked (actual, value, condition, collection, the action of ThrowsException, and both
+        /// the subset and the superset of IsSubsetOf and IsNotSubsetOf) and collects the methods under test in them, directly or
+        /// through the locals they refer to (see <see cref="CollectMethodsUnderTest"/>). Only an assertion that has such an argument
+        /// counts: Fail and Inconclusive check nothing and have none. A test with at most one assertion that counts is not looked
+        /// at. Methods are compared by their containing type and name, so the overloads of a method, and the instantiations of a
+        /// generic one, count as one. If more than one remains, it reports at the test method, with the test method and then all
+        /// the assertions as additional locations.
         /// </summary>
         internal static Action<OperationBlockAnalysisContext> AnalyzeMethodBody(HashSet<IMethodSymbol> relevantAssertions)
         {
@@ -137,14 +139,12 @@ namespace TestSmells.Compendium.EagerTest
                 if (blockOperation is null) { return; }
                 (var locals, var assertions) = Scan(blockOperation, relevantAssertions);
 
-                if (assertions.Count(a => GetAssertionValueArgument(a) != null) <= 1) { return; }
+                if (assertions.Count(a => GetAssertionValueArguments(a).Any()) <= 1) { return; }
 
                 var methods = new List<IMethodSymbol>();
                 var visited = new HashSet<IOperation>();
-                foreach (var assert in assertions)
+                foreach (var argValue in assertions.SelectMany(GetAssertionValueArguments))
                 {
-                    var argValue = GetAssertionValueArgument(assert);
-                    if (argValue is null) { continue; }
                     CollectMethodsUnderTest(argValue, locals, visited, methods);
                 }
 
@@ -228,17 +228,14 @@ namespace TestSmells.Compendium.EagerTest
         }
 
         /// <summary>
-        /// The argument holding the value being checked: the first one whose parameter is named in ParamNames, or null.
+        /// The arguments holding what is checked, those whose parameter is named in ParamNames: two for the subset assertions,
+        /// none for Fail and Inconclusive, one for the others.
         /// </summary>
-        private static IOperation GetAssertionValueArgument(IInvocationOperation assertion)
+        private static IEnumerable<IOperation> GetAssertionValueArguments(IInvocationOperation assertion)
         {
-            foreach (var argument in assertion.Arguments)
-            {
-                if (argument.Parameter is null) { continue; };
-                if (!ParamNames.Contains(argument.Parameter.Name)) { continue; };
-                return argument.Value;
-            }
-            return null;
+            return assertion.Arguments
+                .Where(argument => argument.Parameter != null && ParamNames.Contains(argument.Parameter.Name))
+                .Select(argument => argument.Value);
         }
 
 

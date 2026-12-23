@@ -40,6 +40,15 @@ namespace TestSmells.Test.EagerTest
                     .WithAdditionalLocation(At(16, 13, 16, 67))  // 1st assert
                     .WithAdditionalLocation(At(17, 13, 17, 64))); // 2nd assert
 
+        // Subset assertions split like the others: in each new test the other assertion is reduced to the call in it.
+        [TestMethod]
+        public Task SubsetAssertionsAreSplit() =>
+            VerifyFixAsync<EagerTestCodeFix>(Smell, FixSource("SubsetAssertionsSplit.cs"), FixSource("SubsetAssertionsSplitFixed.cs"),
+                Diag(Smell, At(10, 21, 10, 32), "TestMethod1", "Search, Recent")
+                    .WithAdditionalLocation(At(10, 21, 10, 32))  // method name
+                    .WithAdditionalLocation(At(15, 13, 15, 60))  // 1st assert
+                    .WithAdditionalLocation(At(16, 13, 16, 60))); // 2nd assert
+
         [TestMethod]
         public Task LocalVarEagerTestTrivia() =>
             VerifyFixAsync<EagerTestCodeFix>(Smell, FixSource("LocalVarEagerTestTrivia.cs"), FixSource("LocalVarEagerTestTriviaFixed.cs"),
