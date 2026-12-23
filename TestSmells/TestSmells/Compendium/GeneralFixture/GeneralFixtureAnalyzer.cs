@@ -195,7 +195,9 @@ namespace TestSmells.Compendium.GeneralFixture
 
             /// <summary>
             /// The facts about the given methods and about every method of the class or its base classes that they call, refer to or
-            /// reach through a property, transitively. A method outside those classes is not followed (it cannot use the fields).
+            /// reach through a property, transitively. A method of another class is not followed: a private or
+            /// protected member is out of its reach anyway, but a use of an internal or public field or property through such a method
+            /// is not seen, so the member is reported as not used.
             /// </summary>
             public List<MethodFacts> Reach(IEnumerable<IMethodSymbol> start)
             {

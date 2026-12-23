@@ -22,6 +22,8 @@ namespace TestSmells.Compendium.EagerTest
 
 
         // The parameters that hold what an assertion checks. "action" is the call that Assert.ThrowsException expects to throw.
+        // CollectionAssert.IsSubsetOf and IsNotSubsetOf compare a "subset" and a "superset", which are not in this list: like Fail
+        // they have no value argument, so they do not count as an assertion and the calls in their arguments are not collected.
         private static readonly string[] ParamNames =
         {
             "actual",
@@ -121,8 +123,9 @@ namespace TestSmells.Compendium.EagerTest
         /// Returns the action that looks for a test that exercises more than one method (Eager Test). For each assertion it takes
         /// the argument that holds what is checked (actual, value, condition, collection, or the action of ThrowsException) and
         /// collects the methods under test in it, directly or through the locals it refers to (see <see cref="CollectMethodsUnderTest"/>).
-        /// Only an assertion that has such an argument counts: Fail and Inconclusive check nothing, so a test with at most one other
-        /// assertion is not looked at. Methods are compared by their containing type and name, so the overloads of a method, and the
+        /// Only an assertion that has such an argument counts. Fail and Inconclusive check nothing and have none, and neither have
+        /// IsSubsetOf and IsNotSubsetOf (they compare a subset and a superset), so these four do not count. A test with at most one
+        /// other assertion is not looked at. Methods are compared by their containing type and name, so the overloads of a method, and the
         /// instantiations of a generic one, count as one. If more than one remains, it reports at the test method, with the test method
         /// and then all the assertions as additional locations.
         /// </summary>

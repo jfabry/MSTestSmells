@@ -122,7 +122,7 @@ namespace TestSmells.AssertionRoulette
         {
             var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
-            // TODO: Replace the following code with your own analysis, generating a CodeAction for each fix to suggest
+            // The diagnostic is reported at the invocation of the assertion
             var diagnostic = context.Diagnostics.First();
             var diagnosticSpan = diagnostic.Location.SourceSpan;
 
@@ -166,7 +166,13 @@ namespace TestSmells.AssertionRoulette
             LinePosition endLinePosition = location.GetLineSpan().EndLinePosition;
 
             int startLine = startLinePosition.Line + 1; // Lines are zero-based, so we add 1 to get the 1-based line number
-            int startColumn = startLinePosition.Character + 1 + 2; // Characters are zero-based, so we add 1 to get the 1-based column number
+            // Characters are zero-based, so 1 is added to get the 1-based column number. The 2 more at the start, and the "- 1" that is
+            // missing at the end, were set by commit e69d031 ("AssertionRoulette Fix Working Correctly"), which changed them from "+ 1"
+            // and "- 1" and did not say why. Counted from the opening quote of the "message" literal, they make the selection start two
+            // columns after it and end after the closing quote, which is not what the arithmetic would give for the text between the
+            // quotes. The selection has not been looked at in the editor since the fix was reworked (see CLAUDE.md): if it is off by
+            // a character or two, start here.
+            int startColumn = startLinePosition.Character + 1 + 2;
 
             int endLine = endLinePosition.Line + 1;
             int endColumn = endLinePosition.Character + 1 ;

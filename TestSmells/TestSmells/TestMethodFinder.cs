@@ -27,8 +27,9 @@ namespace TestSmells
         private readonly INamedTypeSymbol testMethodAttr;
         // [TestInitialize] and [ClassInitialize], the ones that exist in the compilation
         private readonly INamedTypeSymbol[] setupAttrs;
-        // Original definitions of all base types of the [TestClass]es in the compilation; only built when a [TestMethod] turns up
-        // in a class that is neither a [TestClass] nor abstract, so most projects never pay for the walk over their types.
+        // Original definitions of all base types of the [TestClass]es in the compilation; only built when a [TestMethod], a
+        // [TestInitialize] or a [ClassInitialize] turns up in a class that is neither a [TestClass] nor abstract, so most projects
+        // never pay for the walk over their types.
         private readonly Lazy<HashSet<INamedTypeSymbol>> baseTypesOfTestClasses;
 
         public TestMethodFinder(Compilation compilation, INamedTypeSymbol testClassAttr, INamedTypeSymbol testMethodAttr)
@@ -86,7 +87,8 @@ namespace TestSmells
 
         /// <summary>
         /// The classes of the compilation's own source that have the [TestClass] attribute (or a subclass of it), nested classes
-        /// included. The command line tool uses it for its count of test classes.
+        /// included. The command line tool uses it for its count of test classes. A class in generated code is counted too, although
+        /// the analyzers skip generated code.
         /// </summary>
         public IEnumerable<INamedTypeSymbol> GetTestClasses(Compilation compilation)
         {
@@ -95,8 +97,9 @@ namespace TestSmells
 
         /// <summary>
         /// The test methods (see <see cref="IsTestMethod"/>) declared in the compilation's own source, nested classes included:
-        /// the ones the analyzers look at. The command line tool uses it for its count and its list of test methods, so that they
-        /// agree with what is analyzed.
+        /// the ones the analyzers look at, except that a method in generated code is listed too: the analyzers skip generated code
+        /// (<c>GeneratedCodeAnalysisFlags.None</c>) and this does not tell it apart. The command line tool uses it for its count and
+        /// its list of test methods, so these can be higher than the number of methods that are analyzed.
         /// </summary>
         public IEnumerable<IMethodSymbol> GetTestMethods(Compilation compilation)
         {

@@ -11,7 +11,8 @@ namespace TestSmells
     /// A text key for an operation, such that two operations that mean the same thing have the same key (and the key is cheap to
     /// group by, unlike comparing every pair). What is compared is what the code binds to, not how it is written: a reference is its
     /// symbol, so <c>Foo()</c> and <c>this.Foo()</c> match, and so do <c>Math.Abs(x)</c> and <c>System.Math.Abs(x)</c>, but two locals
-    /// with the same name in different scopes do not; an expression with a constant value is that value (<c>1 + 2</c> is <c>3</c>); and
+    /// with the same name in different scopes do not; an expression with a constant value is that value together with its type
+    /// (<c>1 + 2</c> is the int <c>3</c>, but <c>1</c>, <c>1L</c> and <c>1.0</c> are three different keys); and
     /// whitespace, comments and parentheses never matter.
     /// </summary>
     internal sealed class OperationKey

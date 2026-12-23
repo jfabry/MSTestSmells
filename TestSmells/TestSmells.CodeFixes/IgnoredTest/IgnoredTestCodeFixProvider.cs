@@ -33,7 +33,7 @@ namespace TestSmells.IgnoredTest
             var diagnostic = context.Diagnostics.First();
             var diagnosticSpan = diagnostic.Location.SourceSpan;
 
-            // Find the type declaration identified by the diagnostic.
+            // Find the Ignore attribute identified by the diagnostic.
             var ignoreAttribute = root.FindToken(diagnosticSpan.Start).Parent.AncestorsAndSelf().OfType<AttributeSyntax>().First();
 
             // Register a code action that will invoke the fix.

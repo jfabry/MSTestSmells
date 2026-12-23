@@ -37,6 +37,13 @@ namespace TestSmells.Test.GeneralFixture
         public Task AssignmentToAFieldOfAnotherClassIsNotAFixtureField() =>
             VerifyAsync(Smell, Source("FieldOfAnotherClass.cs"));
 
+        // A method of another class is not followed (the class is not the test class or one of its base classes): a use of an
+        // internal or public member through it is not seen, so the member is reported as not used.
+        [TestMethod]
+        public Task AUseThroughAMethodOfAnotherClassIsNotSeen() =>
+            VerifyAsync(Smell, Source("UseThroughAnotherClass.cs"),
+                Diag(Smell, At(21, 13, 21, 22), "Value", "TestMethod1"));
+
         // Fields inherited from a base class are fixture fields too: each test is reported for the assignment of the inherited
         // or declared field that it does not use.
         [TestMethod]

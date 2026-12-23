@@ -27,8 +27,8 @@ namespace TestSmells.Compendium.DuplicateAssert
 
         /// <summary>
         /// Collects the assertions of the test method while it is analyzed and compares them when the method ends. An assertion
-        /// with a dynamic argument is collected too (see <see cref="TestUtils.CollectAssertions"/>) and compared by its syntax like
-        /// the others.
+        /// with a dynamic argument is collected too (see <see cref="TestUtils.CollectAssertions"/>) and compared by its source
+        /// tokens; the others are compared by what they bind to (see <see cref="AssertionKey"/>).
         /// </summary>
         internal static void RegisterTwoPartAnalysis(SymbolStartAnalysisContext context, HashSet<IMethodSymbol> assertionSymbols)
         {
@@ -106,10 +106,12 @@ namespace TestSmells.Compendium.DuplicateAssert
 
         /// <summary>
         /// Two assertions check the same condition when they call the same assertion method with equivalent arguments, as
-        /// <see cref="OperationKey"/> compares them (by what they bind to, not by how they are written). The overload does not
-        /// matter, and neither do the <c>message</c> and the <c>parameters</c> of its format: <c>IsNotNull(x)</c> and
-        /// <c>IsNotNull(x, "x is null")</c> check the same thing. A call with a dynamic argument has no overload, so it is compared by
-        /// its source tokens, message included.
+        /// <see cref="OperationKey"/> compares them (by what they bind to, not by how they are written). The <c>message</c> and the
+        /// <c>parameters</c> of its format do not matter: <c>IsNotNull(x)</c> and <c>IsNotNull(x, "x is null")</c> check the same
+        /// thing. Every other argument does, by the name of its parameter, and so do the type arguments: <c>AreEqual(a, b)</c> and
+        /// <c>AreEqual(a, b, ignoreCase: true)</c> are different assertions, because the second one has an <c>ignoreCase</c> argument
+        /// and the first one has none. A call with a dynamic argument has no overload, so it is compared by its source tokens,
+        /// message included.
         /// </summary>
         private static string AssertionKey(IOperation assertion, OperationKey keys)
         {

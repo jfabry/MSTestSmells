@@ -61,7 +61,7 @@ namespace TestSmells.EmptyTest
             var bodyStatements = bodyBlockSyntax.Statements;
             var endBrace = bodyBlockSyntax.CloseBraceToken;
 
-            //We generate "raise new NotImplementedException();"
+            //We generate "throw new NotImplementedException();"
             var generator = SyntaxGenerator.GetGenerator(document);
             var throwStatement = (StatementSyntax)generator.ThrowStatement(generator.ObjectCreationExpression(
                 generator.TypeExpression(notImplementedExceptionType))).WithAdditionalAnnotations(Simplifier.AddImportsAnnotation, Formatter.Annotation);

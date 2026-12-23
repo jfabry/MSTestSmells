@@ -31,7 +31,7 @@ namespace TestSmells
         // A static initializer is thread-safe, unlike the "if (Instance == null)" it replaces
         private static readonly SettingSingleton Instance = new SettingSingleton();
 
-        //Custom Settings provided by the user; null if there are none
+        //Custom Settings provided by the user; null until SetSettings is first called (SetSettings(null, ...) installs an empty set, which with override on also switches the .editorconfig off)
         private volatile CustomSettings Custom;
 
 

@@ -227,8 +227,10 @@ namespace TestSmells
         }
 
         /// <summary>
-        /// The "MethodName" diagnostic property: the display string of the test method (parameter list included), which the CLI
-        /// per-method summary reads. GeneralFixture builds its own property instead, holding the [TestInitialize] method.
+        /// The "MethodName" diagnostic property: the display string of the method that is analyzed (parameter list included), which
+        /// the CLI per-method summary reads. That is the test method, or, for MysteryGuest, which also analyzes the setup methods of a
+        /// test class ([TestInitialize], [ClassInitialize]), that setup method. GeneralFixture builds its own property instead,
+        /// holding the [TestInitialize] method.
         /// This overload takes the method from a symbol analysis context.
         /// </summary>
         public static ImmutableDictionary<string, string> MethodNameProperty(SymbolAnalysisContext context)
@@ -237,8 +239,10 @@ namespace TestSmells
         }
 
         /// <summary>
-        /// The "MethodName" diagnostic property: the display string of the test method (parameter list included), which the CLI
-        /// per-method summary reads. GeneralFixture builds its own property instead, holding the [TestInitialize] method.
+        /// The "MethodName" diagnostic property: the display string of the method that is analyzed (parameter list included), which
+        /// the CLI per-method summary reads. That is the test method, or, for MysteryGuest, which also analyzes the setup methods of a
+        /// test class ([TestInitialize], [ClassInitialize]), that setup method. GeneralFixture builds its own property instead,
+        /// holding the [TestInitialize] method.
         /// This overload takes the method from an operation block analysis context.
         /// </summary>
         public static ImmutableDictionary<string, string> MethodNameProperty(OperationBlockAnalysisContext context)
@@ -247,8 +251,10 @@ namespace TestSmells
         }
 
         /// <summary>
-        /// The "MethodName" diagnostic property: the display string of the test method (parameter list included), which the CLI
-        /// per-method summary reads. GeneralFixture builds its own property instead, holding the [TestInitialize] method.
+        /// The "MethodName" diagnostic property: the display string of the method that is analyzed (parameter list included), which
+        /// the CLI per-method summary reads. That is the test method, or, for MysteryGuest, which also analyzes the setup methods of a
+        /// test class ([TestInitialize], [ClassInitialize]), that setup method. GeneralFixture builds its own property instead,
+        /// holding the [TestInitialize] method.
         /// This overload takes the method from an operation analysis context.
         /// </summary>
         public static ImmutableDictionary<string, string> MethodNameProperty(OperationAnalysisContext context)
@@ -356,7 +362,8 @@ namespace TestSmells
 
         /// <summary>
         /// An expression that reads the same thing every time it is evaluated, and creates nothing: a constant, a local, a parameter, a
-        /// field, <c>this</c>, <c>typeof</c>, <c>default</c>, an array element, and the built-in conversions and operators over those.
+        /// field, <c>this</c>, <c>typeof</c>, <c>default</c>, an array element, the built-in conversions and operators over those, and
+        /// <c>?:</c> and <c>??</c> of such operands.
         /// Not a call (<c>Guid.NewGuid()</c>, <c>a.ToArray()</c>, <c>Fac.Create()</c>), an object or array creation (<c>new Pt(1, 2)</c>
         /// twice are two objects: the equality test), <c>i++</c>, an interpolated or concatenated string (a new string), a user-defined
         /// operator, or a property or indexer: a getter can run any code (<c>Singleton.Instance</c> twice is the test that it is always

@@ -287,7 +287,9 @@ namespace TestSmells.Compendium.MysteryGuest
         }
 
         /// <summary>
-        /// Looks at the whole method once: unless it writes a file (then the files it reads are the ones it makes), reports each
+        /// Looks at the whole method once. A method that writes anything that is recognized as a write (see FileSymbols.Classify) is not
+        /// reported at all, whatever it reads: the files that are written are not matched with the ones that are read, so a test that
+        /// reads a fixed data.txt and writes out.log is left out too. Otherwise it reports each
         /// call or object creation that opens or reads a file or a folder, by its path. Left out: a read on a stream that the method
         /// opened (it is reported where it was opened, once), a read that expects the file to be missing, and a read of a file
         /// from the IgnoredFiles setting.
@@ -345,6 +347,7 @@ namespace TestSmells.Compendium.MysteryGuest
                     }
                 }
 
+                // Any write exempts all the reads of the method, whether or not they are reads of the file that is written
                 if (writes) { return; }
 
                 var candidates = reads.Concat(streamReads.Where(call => !IsOnOpenedStream(call, openedStreams, fileSymbols)));
@@ -358,6 +361,7 @@ namespace TestSmells.Compendium.MysteryGuest
                     if (ignoredFiles.Count > 0 && PathIsIgnored(read, ignoredFiles, assignedValues)) { continue; }
 
                     var member = read is IInvocationOperation invocation ? invocation.TargetMethod.Name : ((IObjectCreationOperation)read).Constructor.ContainingType.Name;
+                    // The message format uses only {0}: {1}, the method or type that reads, is not shown (the tests leave it out)
                     var diagnostic = Diagnostic.Create(Rule, read.Syntax.GetLocation(), properties: TestUtils.MethodNameProperty(context), context.OwningSymbol.Name, member);
                     context.ReportDiagnostic(diagnostic);
                 }

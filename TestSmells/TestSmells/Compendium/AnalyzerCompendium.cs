@@ -70,8 +70,9 @@ namespace TestSmells.Compendium
         /// GeneralFixture, which works per test class, is registered as soon as the TestClass and TestMethod attributes are found, and
         /// so are the other smells, except that IgnoredTest needs the Ignore attribute and SleepyTest Thread.Sleep or Task.Delay: a smell
         /// whose symbols are missing is left out on its own. Most of them hang off one symbol-start
-        /// action that keeps only the test methods (<see cref="TestMethodFinder"/>: the [TestMethod]s of [TestClass]es, also when they
-        /// are declared in a base class); IgnoredTest is a plain symbol action. Nothing is registered when the project does not
+        /// action on methods that keeps the test methods (and, for MysteryGuest only, the setup methods; <see cref="TestMethodFinder"/>:
+        /// the [TestMethod]s of [TestClass]es, also when they are declared in a base class); IgnoredTest registers two plain symbol
+        /// actions, one for methods and one for types. Nothing is registered when the project does not
         /// reference MSTest.
         /// </summary>
         private static void CompilationAction(CompilationStartAnalysisContext compilationContext)
@@ -106,7 +107,8 @@ namespace TestSmells.Compendium
             var exceptionSymbols = new ExceptionHandlingAnalyzer.Symbols(compilationContext.Compilation);
 
 
-            // We register a Symbol Start Action to filter all test classes and their test methods
+            // We register a Symbol Start Action on every method (SymbolKind.Method): it keeps the test methods, which go to the smells, and
+            // the setup methods of a test class, which go to MysteryGuest only
             compilationContext.RegisterSymbolStartAction((symbolStartContext) =>
             {
                 var method = (IMethodSymbol)symbolStartContext.Symbol;
