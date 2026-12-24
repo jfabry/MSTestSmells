@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.UnknownTest {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Tests should have assertions..
+        ///   Looks up a localized string similar to Tests should have assertions. Counted as assertions are the methods of Assert, StringAssert and CollectionAssert, methods with &quot;assert&quot; in their name (not those of the System namespace) and the methods listed in CustomAssertions, also when a helper method of the test class or of a base class calls them..
         /// </summary>
         internal static string AnalyzerDescription {
             get {

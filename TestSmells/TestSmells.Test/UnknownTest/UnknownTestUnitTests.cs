@@ -157,5 +157,28 @@ namespace Corpus
         public Task CustomAssertionsOfTheFileApply() =>
             VerifyWithOptionsAsync(Smell, Source("TestWithHelperAssertionInOptions.cs"),
                 "[Test0.cs]\ndotnet_diagnostic.UnknownTest.CustomAssertions = MyTestFunction");
+
+        // An assertion in a helper of the test class, or of a base class of it, counts, also through other helpers and when the helper is
+        // passed on, like an assertion method that is passed on (CR-30). A method of another class is not a helper.
+        [TestMethod]
+        public Task AssertionsInHelpersCount() =>
+            VerifyAsync(Smell, Source("Helpers.cs"),
+                Diag(Smell, At(79, 21, 79, 53), "CallsAHelperWithACustomAssertion"),
+                Diag(Smell, At(85, 21, 85, 51), "CallsAHelperWithoutAnAssertion"),
+                Diag(Smell, At(91, 21, 91, 47), "CallsAMethodOfAnotherClass"));
+
+        // The CustomAssertions setting applies to the calls in a helper too
+        [TestMethod]
+        public Task CustomAssertionsInHelpersCount() =>
+            VerifyWithOptionsAsync(Smell, Source("Helpers.cs"),
+                "dotnet_diagnostic.UnknownTest.CustomAssertions = Validate",
+                Diag(Smell, At(85, 21, 85, 51), "CallsAHelperWithoutAnAssertion"),
+                Diag(Smell, At(91, 21, 91, 47), "CallsAMethodOfAnotherClass"));
+
+        // Known limit: the code of a base class in another project cannot be read, so its assertions are not seen
+        [TestMethod]
+        public Task AHelperOfABaseClassInAnotherProjectIsNotFollowed() =>
+            VerifyWithLibraryAsync(Smell, Source("ClassWithABaseInALibrary.cs"), Source("BaseInALibrary.cs"),
+                Diag(Smell, At(9, 21, 9, 47), "CallsAHelperOfTheBaseClass"));
     }
 }

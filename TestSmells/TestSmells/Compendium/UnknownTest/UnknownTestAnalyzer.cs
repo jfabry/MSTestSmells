@@ -26,24 +26,26 @@ namespace TestSmells.Compendium.UnknownTest
 
 
         /// <summary>
-        /// During the analysis of a test method, collects the invocations that count as assertions (see IsCountedAsAssertion),
-        /// including calls with a dynamic argument and calls that do not bind (the code is being typed); the verdict is given when
-        /// the method ends. A method without a body (abstract) has nothing to look at, and one with an attribute that derives from
+        /// During the analysis of a test method, collects the calls that make it a test with an assertion: the ones that count as
+        /// assertions (see CountsAsAssertion), including calls with a dynamic argument and calls that do not bind (the code is being
+        /// typed), and the uses of helpers that make one (see <see cref="HelperMethods"/>); the verdict is given when the method
+        /// ends. A method without a body (abstract) has nothing to look at, and one with an attribute that derives from
         /// <paramref name="expectedExceptionBase"/> (<c>[ExpectedException]</c>; null if the compilation has none) has its assertion
         /// in the attribute: neither is reported.
         /// </summary>
-        internal static void RegisterTwoPartAnalysis(SymbolStartAnalysisContext context, HashSet<IMethodSymbol> assertionSymbols, INamedTypeSymbol expectedExceptionBase)
+        internal static void RegisterTwoPartAnalysis(SymbolStartAnalysisContext context, HashSet<IMethodSymbol> assertionSymbols, INamedTypeSymbol expectedExceptionBase,
+            HelperMethods helpers)
         {
             if (context.Symbol is IMethodSymbol method && (method.IsAbstract || method.IsExtern || ExpectsAnException(method, expectedExceptionBase))) { return; }
 
             ConcurrentBag<IOperation> assertionBag = new ConcurrentBag<IOperation>();
-            // The CustomAssertions setting of the file, read once per test method instead of once per invocation
+            // The CustomAssertions setting of a file, read once per test method instead of once per invocation
             var customAssertionsPerFile = new ConcurrentDictionary<SyntaxTree, List<string>>();
 
-            context.RegisterOperationAction(CollectAssertionsAndHelperAssertions(assertionSymbols, assertionBag, customAssertionsPerFile), OperationKind.Invocation, OperationKind.DynamicInvocation, OperationKind.Invalid);
+            context.RegisterOperationAction(CollectAssertionsAndHelperAssertions(assertionSymbols, assertionBag, customAssertionsPerFile, helpers),
+                OperationKind.Invocation, OperationKind.DynamicInvocation, OperationKind.MethodReference, OperationKind.Invalid);
             context.RegisterSymbolEndAction(AnalyzeAssertions(assertionBag));
         }
-
         /// <summary>
         /// True if the method has an attribute that is, or derives from, ExpectedExceptionBaseAttribute: the test passes when the
         /// exception is thrown, which is what such a test checks. Only the attributes of the method itself are looked at.
@@ -77,43 +79,55 @@ namespace TestSmells.Compendium.UnknownTest
         }
 
         /// <summary>
-        /// Returns an action that collects every invocation that counts as an assertion. The custom assertion names are read from
-        /// the options of the file the invocation is in.
+        /// Returns an action that collects every operation of a test method that counts as an assertion, itself or because it uses a
+        /// helper that has one, directly or through other helpers. The custom assertion names are read from the options of the file
+        /// the call is in.
         /// </summary>
-        private static Action<OperationAnalysisContext> CollectAssertionsAndHelperAssertions(HashSet<IMethodSymbol> assertionSymbols, ConcurrentBag<IOperation> methodBag, ConcurrentDictionary<SyntaxTree, List<string>> customAssertionsPerFile)
+        private static Action<OperationAnalysisContext> CollectAssertionsAndHelperAssertions(HashSet<IMethodSymbol> assertionSymbols, ConcurrentBag<IOperation> methodBag,
+            ConcurrentDictionary<SyntaxTree, List<string>> customAssertionsPerFile, HelperMethods helpers)
         {
             return (OperationAnalysisContext context) =>
             {
-                // Only read when the call is not one of the assertion methods and has no "assert" in its name
-                Func<List<string>> customAssertionNames = () => TestUtils.GetOptionsOfFile(context, customAssertionsPerFile, GetCustomAssertionsFromOptions);
+                // The setting is only read when a call is not one of the assertion methods and has no "assert" in its name
+                bool IsAssertion(IOperation operation) => CountsAsAssertion(operation, assertionSymbols,
+                    () => TestUtils.GetOptionsOfFile(context.Options, operation.Syntax.SyntaxTree, customAssertionsPerFile, GetCustomAssertionsFromOptions));
 
+                if (IsAssertion(context.Operation))
+                {
+                    methodBag.Add(context.Operation);
+                    return;
+                }
 
-                if (context.Operation is IInvocationOperation invocation)
+                // One assertion is enough: the helpers are only followed while none was found
+                var used = HelperMethods.UsedMethod(context.Operation);
+                if (used != null && methodBag.IsEmpty && helpers.Find(used, context.ContainingSymbol.ContainingType, IsAssertion) != null)
                 {
-                    if (IsCountedAsAssertion(assertionSymbols, invocation.TargetMethod, customAssertionNames))
-                    {
-                        methodBag.Add(invocation);
-                    }
-                }
-                else if (context.Operation is IDynamicInvocationOperation dynamicInvocation)
-                {
-                    // The overload is only known at run time: the call is judged by the type it is called on (when there is one) and the name
-                    var calledOn = (dynamicInvocation.Operation as IDynamicMemberReferenceOperation)?.ContainingType;
-                    if (TestUtils.IsDynamicAssertionCall(dynamicInvocation, assertionSymbols)
-                        || NameCountsAsAssertion(TestUtils.DynamicInvocationName(dynamicInvocation), calledOn, customAssertionNames))
-                    {
-                        methodBag.Add(dynamicInvocation);
-                    }
-                }
-                else if (context.Operation is IInvalidOperation invalid && invalid.Syntax is InvocationExpressionSyntax)
-                {
-                    // A call that does not bind (an unknown name or argument, code that is being typed) is not known to be anything
-                    // but an assertion: the test is not reported for it. Which call it is cannot be told without a target method.
-                    methodBag.Add(invalid);
+                    methodBag.Add(context.Operation);
                 }
             };
         }
 
+        /// <summary>
+        /// True for a call that counts as an assertion (see IsCountedAsAssertion), for an assertion method that is passed on (as in
+        /// <c>items.ForEach(Assert.IsNotNull)</c>), and for a call that does not bind.
+        /// </summary>
+        private static bool CountsAsAssertion(IOperation operation, HashSet<IMethodSymbol> assertionSymbols, Func<List<string>> customAssertionNames)
+        {
+            var used = HelperMethods.UsedMethod(operation);
+            if (used != null) { return IsCountedAsAssertion(assertionSymbols, used, customAssertionNames); }
+
+            if (operation is IDynamicInvocationOperation dynamicInvocation)
+            {
+                // The overload is only known at run time: the call is judged by the type it is called on (when there is one) and the name
+                var calledOn = (dynamicInvocation.Operation as IDynamicMemberReferenceOperation)?.ContainingType;
+                return TestUtils.IsDynamicAssertionCall(dynamicInvocation, assertionSymbols)
+                    || NameCountsAsAssertion(TestUtils.DynamicInvocationName(dynamicInvocation), calledOn, customAssertionNames);
+            }
+
+            // A call that does not bind (an unknown name or argument, code that is being typed) is not known to be anything but an
+            // assertion: the test is not reported for it. Which call it is cannot be told without a target method.
+            return operation is IInvalidOperation && operation.Syntax is InvocationExpressionSyntax;
+        }
         /// <summary>
         /// The entries of the comma separated CustomAssertions setting (CLI config or .editorconfig), trimmed; an empty list if it
         /// is not set. Empty entries are kept (a blank value or a trailing comma gives <c>""</c>), but they never match a method name.
