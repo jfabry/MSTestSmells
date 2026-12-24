@@ -60,10 +60,22 @@ namespace TestSmells.Test.SleepyTest
             VerifyAsync(Smell, Source("SetupAndCleanup.cs"),
                 Diag(Smell, At(31, 13, 31, 28), "Test", "Thread.Sleep"));
 
-        // Known limit (SL-02, decided with the maintainer): the sleep in a helper that a test calls is not seen
+        // A sleep in a helper of the test class, or of a base class of it, is reported where the test calls or passes on the helper, also
+        // through other helpers (CR-29). A method of another class is not a helper.
         [TestMethod]
-        public Task ASleepInAHelperIsNotSeen() =>
-            VerifyAsync(Smell, Source("HelperIsNotFollowed.cs"));
+        public Task ASleepInAHelperIsReportedInTheTest() =>
+            VerifyAsync(Smell, Source("Helpers.cs"),
+                Diag(Smell, At(46, 13, 46, 20), "CallsAHelper", "Thread.Sleep through 'Pause'"),
+                Diag(Smell, At(52, 19, 52, 26), "CallsAnAsyncHelper", "Task.Delay through 'Later'"),
+                Diag(Smell, At(58, 13, 58, 30), "CallsThroughAnotherHelper", "Thread.Sleep through 'PauseIndirectly'"),
+                Diag(Smell, At(64, 13, 64, 29), "CallsAHelperOfTheBaseClass", "Thread.Sleep through 'PauseInTheBase'"),
+                Diag(Smell, At(70, 31, 70, 36), "PassesAHelperOn", "Thread.Sleep through 'Pause'"),
+                Diag(Smell, At(86, 28, 86, 43), "CallsALocalFunction", "Thread.Sleep"));
+
+        // Known limit: the code of a base class in another project cannot be read, so its helpers are not followed
+        [TestMethod]
+        public Task AHelperOfABaseClassInAnotherProjectIsNotFollowed() =>
+            VerifyWithLibraryAsync(Smell, Source("ClassWithABaseInALibrary.cs"), Source("BaseInALibrary.cs"));
 
         // SleepyTest looks up Thread.Sleep and Task.Delay on their own. When the compilation has no Thread (here: System.Threading.Thread.dll
         // is left out of the references), Task.Delay is still reported, and the other smells keep working: they used to be switched off

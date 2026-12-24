@@ -1,6 +1,7 @@
 ﻿using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System;
 using Microsoft.CodeAnalysis.Operations;
@@ -94,6 +95,8 @@ namespace TestSmells.Compendium
             // is left out on its own, the others do not depend on it.
             var ignoreAttr = compilationContext.Compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.IgnoreAttribute");
             var sleepyTestWaits = SleepyTestAnalyzer.RelevantMethods(compilationContext.Compilation);
+            // What the helper methods of the test classes do, shared by the tests that use them
+            var sleepyTestFacts = new ConcurrentDictionary<IMethodSymbol, SleepyTestAnalyzer.MethodFacts>(SymbolEqualityComparer.Default);
 
             // Unknown Test does not report a test with [ExpectedException] (or a subclass of its base attribute): the attribute is the assertion.
             // MSTest 3.1.1 has it; a compilation without it simply has no such tests.
@@ -129,7 +132,7 @@ namespace TestSmells.Compendium
                 //Sleepy Test
                 if (sleepyTestWaits.Count > 0)
                 {
-                    symbolStartContext.RegisterOperationAction(SleepyTestAnalyzer.AnalyzeInvocation(sleepyTestWaits), OperationKind.Invocation);
+                    symbolStartContext.RegisterOperationAction(SleepyTestAnalyzer.AnalyzeOperation(sleepyTestWaits, sleepyTestFacts), OperationKind.Invocation, OperationKind.MethodReference);
                 }
 
 

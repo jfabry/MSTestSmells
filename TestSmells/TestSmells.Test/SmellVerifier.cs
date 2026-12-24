@@ -144,6 +144,14 @@ namespace TestSmells.Test
             => RunAnalyzerAsync(source, TestOptions.EnableSingleDiagnosticForCompendium(smell), expected, assemblyName);
 
         /// <summary>
+        /// Like <see cref="VerifyAsync"/>, but with a second project that the project of <paramref name="source"/> references, as one
+        /// project of a solution references another: the analyzer sees the types of <paramref name="librarySource"/>, but its code is
+        /// not part of the compilation that is analyzed.
+        /// </summary>
+        public static Task VerifyWithLibraryAsync(string smell, string source, string librarySource, params DiagnosticResult[] expected)
+            => RunAnalyzerAsync(source, TestOptions.EnableSingleDiagnosticForCompendium(smell), expected, librarySource: librarySource);
+
+        /// <summary>
         /// Checks a code fix: the smell must be reported on <paramref name="source"/> exactly as <paramref name="expected"/> says, and
         /// applying the fix must turn <paramref name="source"/> into <paramref name="fixedSource"/>.
         /// </summary>
@@ -182,7 +190,8 @@ namespace TestSmells.Test
             where TAnalyzer : DiagnosticAnalyzer, new()
             => new CSharpAnalyzerTest<TAnalyzer, DefaultVerifier> { TestCode = "" }.RunAsync();
 
-        private static async Task RunAnalyzerAsync(string source, (string filename, string content) editorConfig, DiagnosticResult[] expected, string leftOutAssembly = null)
+        private static async Task RunAnalyzerAsync(string source, (string filename, string content) editorConfig, DiagnosticResult[] expected,
+            string leftOutAssembly = null, string librarySource = null)
         {
             var test = new CSharpAnalyzerTest<AnalyzerCompendium, DefaultVerifier>
             {
@@ -199,6 +208,11 @@ namespace TestSmells.Test
                     foreach (var reference in leftOut) { solution = solution.RemoveMetadataReference(projectId, reference); }
                     return solution;
                 });
+            }
+            if (librarySource != null)
+            {
+                test.TestState.AdditionalProjects["Library"].Sources.Add(librarySource);
+                test.TestState.AdditionalProjectReferences.Add("Library");
             }
             test.TestState.AnalyzerConfigFiles.Add(editorConfig);
             test.ExpectedDiagnostics.AddRange(expected);

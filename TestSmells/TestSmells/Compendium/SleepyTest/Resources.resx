@@ -118,7 +118,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="AnalyzerDescription" xml:space="preserve">
-    <value>Tests should not wait for a fixed amount of time with Thread.Sleep or Task.Delay.</value>
+    <value>Tests should not wait for a fixed amount of time with Thread.Sleep or Task.Delay. Such a call is reported in a test method, also when a helper method of the test class or of a base class makes it; setup and cleanup methods are not looked at.</value>
     <comment>An optional longer localizable description of the diagnostic.</comment>
   </data>
   <data name="AnalyzerMessageFormat" xml:space="preserve">

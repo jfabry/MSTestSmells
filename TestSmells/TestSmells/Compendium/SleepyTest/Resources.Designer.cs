@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.SleepyTest {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Tests should not wait for a fixed amount of time with Thread.Sleep or Task.Delay..
+        ///   Looks up a localized string similar to Tests should not wait for a fixed amount of time with Thread.Sleep or Task.Delay. Such a call is reported in a test method, also when a helper method of the test class or of a base class makes it; setup and cleanup methods are not looked at..
         /// </summary>
         internal static string AnalyzerDescription {
             get {
