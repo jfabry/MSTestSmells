@@ -38,43 +38,51 @@ namespace TestSmells.Test.MagicNumber
 
         [TestMethod]
         public Task DoubleDouble() =>
-            VerifyAsync(Smell, Source("DoubleDouble.cs"));
+            VerifyAsync(Smell, Source("DoubleDouble.cs"),
+                Diag(Smell, At(13, 38, 13, 41), "AreNotEqual", "0.2"));
 
         [TestMethod]
         public Task DoubleDoubleL() =>
             VerifyAsync(Smell, Source("DoubleDoubleL.cs"),
-                Diag(Smell, At(12, 35, 12, 39), "AreNotEqual", "2.5d"));
+                Diag(Smell, At(12, 35, 12, 39), "AreNotEqual", "2.5d"),
+                Diag(Smell, At(12, 41, 12, 44), "AreNotEqual", "0.2"));
 
         [TestMethod]
         public Task DoubleLDouble() =>
             VerifyAsync(Smell, Source("DoubleLDouble.cs"),
-                Diag(Smell, At(12, 32, 12, 36), "AreNotEqual", "1.5d"));
+                Diag(Smell, At(12, 32, 12, 36), "AreNotEqual", "1.5d"),
+                Diag(Smell, At(12, 41, 12, 44), "AreNotEqual", "0.2"));
 
         [TestMethod]
         public Task DoubleLDoubleL() =>
             VerifyAsync(Smell, Source("DoubleLDoubleL.cs"),
                 Diag(Smell, At(12, 32, 12, 36), "AreNotEqual", "1.5d"),
-                Diag(Smell, At(12, 38, 12, 42), "AreNotEqual", "2.5d"));
+                Diag(Smell, At(12, 38, 12, 42), "AreNotEqual", "2.5d"),
+                Diag(Smell, At(12, 44, 12, 47), "AreNotEqual", "0.2"));
 
         [TestMethod]
         public Task FloatFloat() =>
-            VerifyAsync(Smell, Source("FloatFloat.cs"));
+            VerifyAsync(Smell, Source("FloatFloat.cs"),
+                Diag(Smell, At(13, 38, 13, 41), "AreNotEqual", "0.2"));
 
         [TestMethod]
         public Task FloatFloatL() =>
             VerifyAsync(Smell, Source("FloatFloatL.cs"),
-                Diag(Smell, At(12, 35, 12, 39), "AreNotEqual", "2.5F"));
+                Diag(Smell, At(12, 35, 12, 39), "AreNotEqual", "2.5F"),
+                Diag(Smell, At(12, 41, 12, 44), "AreNotEqual", "0.2"));
 
         [TestMethod]
         public Task FloatLFloat() =>
             VerifyAsync(Smell, Source("FloatLFloat.cs"),
-                Diag(Smell, At(12, 32, 12, 36), "AreNotEqual", "1.5F"));
+                Diag(Smell, At(12, 32, 12, 36), "AreNotEqual", "1.5F"),
+                Diag(Smell, At(12, 41, 12, 44), "AreNotEqual", "0.2"));
 
         [TestMethod]
         public Task FloatLFloatL() =>
             VerifyAsync(Smell, Source("FloatLFloatL.cs"),
                 Diag(Smell, At(12, 32, 12, 36), "AreNotEqual", "1.5F"),
-                Diag(Smell, At(12, 38, 12, 42), "AreNotEqual", "2.5F"));
+                Diag(Smell, At(12, 38, 12, 42), "AreNotEqual", "2.5F"),
+                Diag(Smell, At(12, 44, 12, 47), "AreNotEqual", "0.2"));
 
         [TestMethod]
         public Task SbyteSbyte() =>

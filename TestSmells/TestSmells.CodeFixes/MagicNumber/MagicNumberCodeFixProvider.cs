@@ -4,8 +4,7 @@ using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Editing;
-using Microsoft.CodeAnalysis.Formatting;
-using Microsoft.CodeAnalysis.Operations;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Composition;
 using System.Linq;
@@ -29,8 +28,9 @@ namespace TestSmells.MagicNumber
 
         public sealed override FixAllProvider GetFixAllProvider()
         {
-            // See https://github.com/dotnet/roslyn/blob/main/docs/analyzers/FixAllProvider.md for more information on Fix All Providers
-            return WellKnownFixAllProviders.BatchFixer;
+            // A document is fixed as a whole, so that the constants of a method get different names. The BatchFixer would compute
+            // each fix on its own, and give the two numbers of x > 1 && x < 9 the same name.
+            return FixAllProvider.Create((fixAllContext, document, diagnostics) => ExtractConstants(document, diagnostics, fixAllContext.CancellationToken));
         }
 
         public sealed override async Task RegisterCodeFixesAsync(CodeFixContext context)
@@ -38,58 +38,84 @@ namespace TestSmells.MagicNumber
             var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
             var diagnostic = context.Diagnostics.First();
-            var diagnosticSpan = diagnostic.Location.SourceSpan;
 
-            // The diagnostic is on the expression of the argument, which is narrower than the argument when it has a name
-            var methodCall = root.FindNode(diagnosticSpan).AncestorsAndSelf().OfType<ArgumentSyntax>().First();
+            // Without a statement, as in an expression-bodied method, there is no place for the constant
+            if (StatementToInsertBefore(FindNumber(root, diagnostic)) is null) { return; }
 
             // Register a code action that will invoke the fix.
             context.RegisterCodeFix(
                 CodeAction.Create(
                     title: CodeFixResources.CodeFixTitle,
-                    createChangedDocument: c => ExtractConstant(context.Document, methodCall, c),
+                    createChangedDocument: c => ExtractConstants(context.Document, ImmutableArray.Create(diagnostic), c),
                     equivalenceKey: nameof(CodeFixResources.CodeFixTitle)),
                 diagnostic);
         }
 
-        private async Task<Document> ExtractConstant(Document document, ArgumentSyntax argument, CancellationToken cancellationToken)
+        /// <summary>
+        /// For each diagnostic, declares a constant with the number before the statement that has it, and writes the name of the
+        /// constant where the number was.
+        /// </summary>
+        private static async Task<Document> ExtractConstants(Document document, ImmutableArray<Diagnostic> diagnostics, CancellationToken cancellationToken)
         {
             var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+            var semanticModel = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+            var editor = new SyntaxEditor(root, document.Project.Solution.Services);
+            var takenNames = new Dictionary<SyntaxNode, HashSet<string>>();
 
-
-            var argumentList = (ArgumentListSyntax)argument.Parent;
-            var argumentValue = argument.Expression;
-            var invocation = (InvocationExpressionSyntax)argumentList.Parent;
-
-
-            var semanticModel = await document.GetSemanticModelAsync();
-            var parameterName = ((IArgumentOperation)semanticModel.GetOperation(argument, cancellationToken)).Parameter.Name;
-            var typeInfo = semanticModel.GetTypeInfo(argumentValue).Type;
-
-
-
-            var varname = Identifier(parameterName).WithAdditionalAnnotations(RenameAnnotation.Create());
-            var type = SyntaxGenerator.GetGenerator(document).TypeExpression(typeInfo);
-            var localDeclaration = (LocalDeclarationStatementSyntax)SyntaxGenerator.GetGenerator(document).LocalDeclarationStatement(typeInfo, "constant_name", argumentValue, true);
-
-            foreach (var token in localDeclaration.DescendantTokens())
+            foreach (var diagnostic in diagnostics.OrderBy(d => d.Location.SourceSpan.Start))
             {
-                if (token.Text == "constant_name")
-                {
-                    localDeclaration = localDeclaration.ReplaceToken(token, varname);
-                }
+                var number = FindNumber(root, diagnostic);
+                var statement = StatementToInsertBefore(number);
+                if (statement is null) { continue; }
+
+                var name = UnusedName(diagnostic.Properties[MagicNumberAnalyzer.ConstantNameProperty], statement, takenNames);
+                var constantName = Identifier(name).WithAdditionalAnnotations(RenameAnnotation.Create());
+                var type = semanticModel.GetTypeInfo(number, cancellationToken).Type;
+
+                var declaration = (LocalDeclarationStatementSyntax)editor.Generator.LocalDeclarationStatement(type, name, number.WithoutTrivia(), isConst: true);
+                declaration = declaration.ReplaceToken(declaration.Declaration.Variables[0].Identifier, constantName);
+
+                editor.InsertBefore(statement, declaration);
+                // Only the number is replaced: an argument keeps its name, as a positional argument after a named one that is out of
+                // order does not compile
+                editor.ReplaceNode(number, IdentifierName(constantName).WithTriviaFrom(number));
             }
 
-            // The argument keeps its name: a positional argument after a named one that is out of order does not compile
-            var newInvocation = invocation.WithArgumentList(argumentList.ReplaceNode(argument, argument.WithExpression(IdentifierName(varname))));
-            
-            var editor = new SyntaxEditor(root, document.Project.Solution.Services);
-            editor.InsertBefore(invocation.Parent, new[] { localDeclaration});
-            editor.ReplaceNode(invocation, newInvocation);
-            
-            var newdocument = document.WithSyntaxRoot(editor.GetChangedRoot());
+            return document.WithSyntaxRoot(editor.GetChangedRoot());
+        }
 
-            return newdocument;
+        private static ExpressionSyntax FindNumber(SyntaxNode root, Diagnostic diagnostic)
+        {
+            // The diagnostic is on the number; an argument has the same span, the innermost node is the expression
+            return (ExpressionSyntax)root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
+        }
+
+        /// <summary>The closest statement around the number that another statement can be written before, or null.</summary>
+        private static StatementSyntax StatementToInsertBefore(ExpressionSyntax number)
+        {
+            return number.Ancestors().OfType<StatementSyntax>()
+                .FirstOrDefault(statement => statement.Parent is BlockSyntax || statement.Parent is SwitchSectionSyntax);
+        }
+
+        /// <summary>
+        /// The name, or the first of name1, name2, ... that the method around the statement does not use, so that the new constant
+        /// neither clashes with a declaration nor hides something that the method refers to. The name that is returned is taken too.
+        /// </summary>
+        private static string UnusedName(string name, StatementSyntax statement, Dictionary<SyntaxNode, HashSet<string>> takenNames)
+        {
+            var method = statement.FirstAncestorOrSelf<MemberDeclarationSyntax>();
+            if (!takenNames.TryGetValue(method, out var taken))
+            {
+                // The name in a named argument (expected: 5) is the one of a parameter of the method that is called: no clash
+                taken = new HashSet<string>(method.DescendantTokens()
+                    .Where(token => token.IsKind(SyntaxKind.IdentifierToken) && !(token.Parent?.Parent is NameColonSyntax))
+                    .Select(token => token.ValueText));
+                takenNames.Add(method, taken);
+            }
+
+            var candidate = name;
+            for (var suffix = 1; !taken.Add(candidate); suffix++) { candidate = name + suffix; }
+            return candidate;
         }
     }
 }

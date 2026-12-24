@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.MagicNumber {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A number written out as the expected or the actual value of Assert.AreEqual or Assert.AreNotEqual is a magic number. Extract a local constant and give it a descriptive name..
+        ///   Looks up a localized string similar to A number written out in what an assertion checks is a magic number: the expected, actual or delta value of AreEqual or AreNotEqual, the element of CollectionAssert.Contains or DoesNotContain, or a number that the condition of IsTrue or IsFalse compares with. Zero is not one. Extract a local constant and give it a descriptive name..
         /// </summary>
         internal static string AnalyzerDescription {
             get {

@@ -53,5 +53,31 @@ namespace TestSmells.Test.MagicNumber
         public Task CodefixNamedArgument() =>
             VerifyFixAsync<MagicNumberCodeFix>(Smell, FixSource("NamedArgument.cs"), FixSource("NamedArgumentFixed.cs"),
                 Diag(Smell, At(12, 50, 12, 51), "AreEqual", "1"));
+
+        // Each number of a condition gets its own constant, with a name that the method does not use yet, also with "fix all".
+        [TestMethod]
+        public Task CodefixConditions() =>
+            VerifyFixAsync<MagicNumberCodeFix>(Smell, FixSource("Conditions.cs"), FixSource("ConditionsFixed.cs"),
+                Diag(Smell, At(13, 31, 13, 32), "IsTrue", "1"),
+                Diag(Smell, At(13, 40, 13, 42), "IsTrue", "10"),
+                Diag(Smell, At(14, 37, 14, 38), "IsFalse", "7"));
+
+        [TestMethod]
+        public Task CodefixDeltaAndElement() =>
+            VerifyFixAsync<MagicNumberCodeFix>(Smell, FixSource("DeltaAndElement.cs"), FixSource("DeltaAndElementFixed.cs"),
+                Diag(Smell, At(13, 35, 13, 38), "AreEqual", "0.5"),
+                Diag(Smell, At(14, 44, 14, 45), "Contains", "1"));
+
+        // The constant goes before the statement that is in a block, here the `if`.
+        [TestMethod]
+        public Task CodefixUnbracedIf() =>
+            VerifyFixAsync<MagicNumberCodeFix>(Smell, FixSource("UnbracedIf.cs"), FixSource("UnbracedIfFixed.cs"),
+                Diag(Smell, At(12, 40, 12, 41), "AreEqual", "2"));
+
+        // An expression-bodied method has no place for a constant: no fix is offered.
+        [TestMethod]
+        public Task NoFixInAnExpressionBodiedMethod() =>
+            VerifyFixAsync<MagicNumberCodeFix>(Smell, FixSource("ExpressionBodied.cs"), FixSource("ExpressionBodied.cs"),
+                Diag(Smell, At(9, 53, 9, 54), "AreEqual", "1"));
     }
 }

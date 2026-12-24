@@ -87,5 +87,38 @@ namespace TestSmells.Test.MagicNumber
                 Diag(Smell, At(16, 47, 16, 48), "AreNotEqual", "6"),
                 Diag(Smell, At(25, 22, 25, 23), "AreEqual", "5"),
                 Diag(Smell, At(33, 29, 33, 30), "AreEqual", "5"));
+
+        // A number that a condition of IsTrue or IsFalse compares with is reported like an argument of AreEqual (CR-18). Numbers that
+        // are calculated with, used as an index or given to another method are not, nor are the arguments of the message.
+        [TestMethod]
+        public Task NumbersComparedInAConditionAreReported() =>
+            VerifyAsync(Smell, Source("Conditions.cs"),
+                Diag(Smell, At(15, 32, 15, 33), "IsTrue", "1"),
+                Diag(Smell, At(16, 28, 16, 29), "IsFalse", "2"),
+                Diag(Smell, At(17, 31, 17, 32), "IsTrue", "3"),
+                Diag(Smell, At(17, 43, 17, 44), "IsTrue", "4"),
+                Diag(Smell, At(18, 32, 18, 34), "IsTrue", "-5"),
+                Diag(Smell, At(18, 41, 18, 46), "IsTrue", "6 * 2"),
+                Diag(Smell, At(19, 32, 19, 33), "IsTrue", "7"),
+                Diag(Smell, At(19, 39, 19, 40), "IsTrue", "8"),
+                Diag(Smell, At(19, 49, 19, 50), "IsTrue", "9"),
+                Diag(Smell, At(20, 41, 20, 43), "IsTrue", "10"),
+                Diag(Smell, At(20, 55, 20, 57), "IsTrue", "11"),
+                Diag(Smell, At(21, 37, 21, 39), "IsTrue", "12"),
+                Diag(Smell, At(22, 56, 22, 58), "IsTrue", "13"));
+
+        // The tolerance of AreEqual and AreNotEqual, and the element of CollectionAssert.Contains and DoesNotContain.
+        [TestMethod]
+        public Task DeltaAndElementAreReported() =>
+            VerifyAsync(Smell, Source("DeltaAndElement.cs"),
+                Diag(Smell, At(14, 35, 14, 38), "AreEqual", "0.5"),
+                Diag(Smell, At(15, 49, 15, 53), "AreNotEqual", "0.25"),
+                Diag(Smell, At(16, 44, 16, 46), "Contains", "42"),
+                Diag(Smell, At(17, 59, 17, 61), "DoesNotContain", "43"));
+
+        // Zero, of any numeric type and however written, is not a magic number.
+        [TestMethod]
+        public Task ZeroIsNotAMagicNumber() =>
+            VerifyAsync(Smell, Source("Zero.cs"));
     }
 }
