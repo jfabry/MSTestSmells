@@ -118,7 +118,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="AnalyzerDescription" xml:space="preserve">
-    <value>Tests should not depend on external files or folders. Use Inline Resource.</value>
+    <value>Tests should not depend on external files or folders. Use Inline Resource. Only what is done with the methods and constructors of File, Directory, FileInfo, DirectoryInfo, FileStream, StreamReader and StreamWriter is detected, not databases, web calls or files loaded in another way. Checking that a file or folder exists is not reported.</value>
     <comment>An optional longer localizable description of the diagnostic.</comment>
   </data>
   <data name="AnalyzerMessageFormat" xml:space="preserve">

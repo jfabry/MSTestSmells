@@ -9,6 +9,12 @@ using System.Linq;
 
 namespace TestSmells.Compendium.MysteryGuest
 {
+    /// <summary>
+    /// Mystery Guest: a test, or the setup of its class, that uses a file or a folder from outside the code. Only what is done with
+    /// the methods and constructors of File, Directory, FileInfo, DirectoryInfo, FileStream, StreamReader and StreamWriter is seen.
+    /// Databases, web calls, files loaded in another way (XDocument.Load, ZipFile.OpenRead) and the properties of FileInfo
+    /// (Exists, Length) are not detected, and checking that something exists (File.Exists, Directory.Exists) is not reported.
+    /// </summary>
     public class MysteryGuestAnalyzer
     {
         public const string DiagnosticId = "MysteryGuest";
@@ -22,8 +28,9 @@ namespace TestSmells.Compendium.MysteryGuest
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(DiagnosticId, Title, MessageFormat, Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, description: Description);
 
 
-        // What a method or a constructor does to a file or a folder. Read: it opens or reads one by its path, or lists it or checks that
-        // it exists. StreamRead: it reads from a FileStream, which is a file that was opened somewhere. Write: it creates or changes one.
+        // What a method or a constructor does to a file or a folder. Read: it opens or reads one by its path, or lists it (only checking
+        // that it exists is not a read). StreamRead: it reads from a FileStream, which is a file that was opened somewhere. Write: it
+        // creates or changes one.
         internal enum Use { None, Read, StreamRead, Write }
 
         // The methods by name. Open: the ones that read or write depending on their FileMode argument.
@@ -38,8 +45,7 @@ namespace TestSmells.Compendium.MysteryGuest
             "ReadLines",
             "ReadLinesAsync",
             "OpenRead",
-            "OpenText",
-            "Exists"
+            "OpenText"
         };
 
         private static readonly string[] FileMethodsOpen = { "Open", "OpenHandle" };
@@ -70,7 +76,6 @@ namespace TestSmells.Compendium.MysteryGuest
             "EnumerateDirectories",
             "EnumerateFiles",
             "EnumerateFileSystemEntries",
-            "Exists",
             "GetDirectories",
             "GetFiles",
             "GetFileSystemEntries",

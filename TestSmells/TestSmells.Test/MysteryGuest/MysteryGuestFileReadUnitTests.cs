@@ -56,7 +56,7 @@ namespace TestSmells.Test.MysteryGuest
             VerifyAsync(Smell, Source("OpenRead.cs"),
                 Diag(Smell, At(13, 24, 13, 43), "TestMethod"));
 
-        // Opening a file for reading by path, and checking that it exists, count too (MG-01).
+        // Opening a file for reading by path counts too (MG-01).
         [TestMethod]
         public Task OpenText() =>
             VerifyAsync(Smell, Source("OpenText.cs"),
@@ -72,9 +72,9 @@ namespace TestSmells.Test.MysteryGuest
             VerifyAsync(Smell, Source("OpenHandle.cs"),
                 Diag(Smell, At(13, 24, 13, 45), "TestMethod"));
 
+        // Checking that a file exists opens nothing: not reported (CR-23).
         [TestMethod]
         public Task Exists() =>
-            VerifyAsync(Smell, Source("Exists.cs"),
-                Diag(Smell, At(13, 24, 13, 41), "TestMethod"));
+            VerifyAsync(Smell, Source("Exists.cs"));
     }
 }

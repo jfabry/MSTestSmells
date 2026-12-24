@@ -4,7 +4,7 @@ using static TestSmells.Test.SmellVerifier;
 
 namespace TestSmells.Test.MysteryGuest
 {
-    // A folder is an external resource like a file: listing it, or checking that it exists, counts (MG-01).
+    // A folder is an external resource like a file: listing it counts (MG-01).
     [TestClass]
     public class MysteryGuestDirectoryReadUnitTests
     {
@@ -17,10 +17,10 @@ namespace TestSmells.Test.MysteryGuest
             VerifyAsync(Smell, Source("GetFiles.cs"),
                 Diag(Smell, At(13, 24, 13, 48), "TestMethod"));
 
+        // Checking that a folder exists reads nothing from it: not reported (CR-23).
         [TestMethod]
         public Task Exists() =>
-            VerifyAsync(Smell, Source("Exists.cs"),
-                Diag(Smell, At(13, 24, 13, 46), "TestMethod"));
+            VerifyAsync(Smell, Source("Exists.cs"));
 
         [TestMethod]
         public Task EnumerateDirectories() =>

@@ -61,7 +61,7 @@ namespace TestSmells.Compendium.MysteryGuest {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Tests should not read data from an external file. Use Inline Resource..
+        ///   Looks up a localized string similar to Tests should not depend on external files or folders. Use Inline Resource. Only what is done with the methods and constructors of File, Directory, FileInfo, DirectoryInfo, FileStream, StreamReader and StreamWriter is detected, not databases, web calls or files loaded in another way. Checking that a file or folder exists is not reported..
         /// </summary>
         internal static string AnalyzerDescription {
             get {
