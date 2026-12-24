@@ -287,12 +287,12 @@ namespace TestSmells.Compendium.MysteryGuest
         }
 
         /// <summary>
-        /// Looks at the whole method once. A method that writes anything that is recognized as a write (see FileSymbols.Classify) is not
-        /// reported at all, whatever it reads: the files that are written are not matched with the ones that are read, so a test that
-        /// reads a fixed data.txt and writes out.log is left out too. Otherwise it reports each
-        /// call or object creation that opens or reads a file or a folder, by its path. Left out: a read on a stream that the method
-        /// opened (it is reported where it was opened, once), a read that expects the file to be missing, and a read of a file
-        /// from the IgnoredFiles setting.
+        /// Looks at the whole method once. It reports each call or object creation that opens or reads a file or a folder, by its
+        /// path, also the copy or move that takes its contents from one. In a method that writes files itself (see
+        /// FileSymbols.Classify), only the reads of a path that is written out in the method (see WrittenOutPaths) and that the
+        /// method does not write are reported: the others may be reads of the files that it makes. Left out in any method: a read
+        /// on a stream that the method opened (it is reported where it was opened, once), a read that expects the file to be
+        /// missing, and a read of a file from the IgnoredFiles setting.
         /// </summary>
         private static Action<OperationBlockAnalysisContext> AnalyzeMethod(FileSymbols fileSymbols)
         {
@@ -300,16 +300,18 @@ namespace TestSmells.Compendium.MysteryGuest
             {
                 var reads = new List<IOperation>();
                 var streamReads = new List<IInvocationOperation>();
+                var writes = new List<IOperation>();
                 var openedStreams = new HashSet<ILocalSymbol>(SymbolEqualityComparer.Default);
                 var assignedValues = new Dictionary<ILocalSymbol, List<IOperation>>(SymbolEqualityComparer.Default);
-                var writes = false;
+                // Locals that are also added to (+=): what they are given is not what they hold
+                var addedTo = new HashSet<ILocalSymbol>(SymbolEqualityComparer.Default);
 
                 void Sort(Use use, IOperation operation)
                 {
                     switch (use)
                     {
                         case Use.Write:
-                            writes = true;
+                            writes.Add(operation);
                             break;
                         case Use.Read:
                             reads.Add(operation);
@@ -336,6 +338,7 @@ namespace TestSmells.Compendium.MysteryGuest
                                 break;
                             case ICompoundAssignmentOperation { Target: ILocalReferenceOperation compoundTarget } compound:
                                 AddAssignedValue(assignedValues, compoundTarget.Local, compound.Value);
+                                addedTo.Add(compoundTarget.Local);
                                 break;
                             case IInvocationOperation invocation:
                                 Sort(fileSymbols.Classify(invocation), invocation);
@@ -347,10 +350,19 @@ namespace TestSmells.Compendium.MysteryGuest
                     }
                 }
 
-                // Any write exempts all the reads of the method, whether or not they are reads of the file that is written
-                if (writes) { return; }
-
-                var candidates = reads.Concat(streamReads.Where(call => !IsOnOpenedStream(call, openedStreams, fileSymbols)));
+                // What reads: the reads, and the copies and moves, which read what they copy or move
+                var candidates = reads.Concat(writes.Where(IsCopy)).Concat(streamReads.Where(call => !IsOnOpenedStream(call, openedStreams, fileSymbols)));
+                if (writes.Count > 0)
+                {
+                    // Only a path that is written out, and that the method does not write, is certainly a file from outside
+                    var paths = new WrittenOutPaths(assignedValues, addedTo);
+                    var written = new HashSet<string>(writes.SelectMany(TargetPaths).SelectMany(paths.Of).Select(Normalize), StringComparer.OrdinalIgnoreCase);
+                    candidates = candidates.Where(read =>
+                    {
+                        var sources = paths.Of(SourcePath(read));
+                        return sources.Count > 0 && !sources.Any(source => written.Contains(Normalize(source)));
+                    });
+                }
                 // The IgnoredFiles setting of the file, read once per method and only when there is something to report
                 var ignoredFilesPerFile = new ConcurrentDictionary<SyntaxTree, List<string>>();
                 foreach (var read in candidates)
@@ -423,21 +435,22 @@ namespace TestSmells.Compendium.MysteryGuest
         /// True if a string literal in the arguments of the read, or in the instance it is called on, contains one of the ignored files
         /// (without regard to case). The path is often in a variable: the values given to a variable, at its declaration and by
         /// assignments, are searched too, and the variables in them in turn. Only literals count, not a constant that the method
-        /// refers to; literals elsewhere in the method (an assertion, an attribute) say nothing about this read.
+        /// refers to; literals elsewhere in the method (an assertion, an attribute) say nothing about this read. Of a copy or a
+        /// move, only the source is searched: that is what is read.
         /// </summary>
         private static bool PathIsIgnored(IOperation read, List<string> ignoredFiles, Dictionary<ILocalSymbol, List<IOperation>> assignedValues)
         {
             var visited = new HashSet<ILocalSymbol>(SymbolEqualityComparer.Default);
             var pending = new Stack<IOperation>();
 
-            if (read is IInvocationOperation invocation)
+            if (IsCopy(read))
             {
-                if (invocation.Instance != null) { pending.Push(invocation.Instance); }
-                foreach (var argument in invocation.Arguments) { pending.Push(argument.Value); }
+                pending.Push(SourcePath(read));
             }
             else
             {
-                foreach (var argument in ((IObjectCreationOperation)read).Arguments) { pending.Push(argument.Value); }
+                if (read is IInvocationOperation invocation && invocation.Instance != null) { pending.Push(invocation.Instance); }
+                foreach (var argument in Arguments(read)) { pending.Push(argument.Value); }
             }
 
             while (pending.Count > 0)
@@ -457,6 +470,174 @@ namespace TestSmells.Compendium.MysteryGuest
                 }
             }
             return false;
+        }
+
+        // The parameters for the file or folder that a copy, a move or a replacement makes
+        private static readonly string[] DestinationParameters = { "destFileName", "destinationFileName", "destinationBackupFileName", "destDirName" };
+
+        private static ImmutableArray<IArgumentOperation> Arguments(IOperation callOrCreation)
+        {
+            return callOrCreation is IInvocationOperation call ? call.Arguments : ((IObjectCreationOperation)callOrCreation).Arguments;
+        }
+
+        private static IOperation Argument(IOperation callOrCreation, params string[] parameterNames)
+        {
+            return Arguments(callOrCreation).FirstOrDefault(argument => parameterNames.Contains(argument.Parameter?.Name))?.Value;
+        }
+
+        /// <summary>True for a copy, a move or a replacement: a write that also reads the file it takes the contents from.</summary>
+        private static bool IsCopy(IOperation callOrCreation)
+        {
+            return Argument(callOrCreation, DestinationParameters) != null;
+        }
+
+        /// <summary>
+        /// The expression that says what a read or a copy reads: the source of a copy or a move, otherwise the path argument. When
+        /// there is no such argument, the instance that the call is made on (a FileInfo, a DirectoryInfo or a stream).
+        /// </summary>
+        private static IOperation SourcePath(IOperation read)
+        {
+            var path = IsCopy(read) ? Argument(read, "sourceFileName", "sourceDirName") : Argument(read, "path");
+            return path ?? (read as IInvocationOperation)?.Instance;
+        }
+
+        /// <summary>
+        /// The expressions that say what a write writes: the destinations of a copy or a move, otherwise the path argument and the
+        /// instance that the call is made on.
+        /// </summary>
+        private static IEnumerable<IOperation> TargetPaths(IOperation write)
+        {
+            if (IsCopy(write)) { return Arguments(write).Where(argument => DestinationParameters.Contains(argument.Parameter?.Name)).Select(argument => argument.Value); }
+
+            return new[] { Argument(write, "path"), (write as IInvocationOperation)?.Instance }.Where(path => path != null);
+        }
+
+        /// <summary>A path as it is compared: with one kind of slash, and none at the end.</summary>
+        private static string Normalize(string path)
+        {
+            return path.Replace('\\', '/').TrimEnd('/');
+        }
+
+        /// <summary>
+        /// The paths that an expression can stand for when they are written out in the method: a constant string; a local variable
+        /// that is only given such values; strings put together with +, interpolation, Path.Combine or Path.Join from these; also
+        /// the path that a FileInfo, a DirectoryInfo or a stream is made from. There are none for a path that is computed, such as
+        /// Path.GetTempFileName(), a parameter or a field.
+        /// </summary>
+        private sealed class WrittenOutPaths
+        {
+            private static readonly string[] Computed = new string[0];
+
+            private readonly Dictionary<ILocalSymbol, List<IOperation>> assignedValues;
+            private readonly HashSet<ILocalSymbol> addedTo;
+            // The locals that are being looked up, so that path = Path.Combine(path, "a") does not go round in circles
+            private readonly HashSet<ILocalSymbol> pending = new HashSet<ILocalSymbol>(SymbolEqualityComparer.Default);
+
+            public WrittenOutPaths(Dictionary<ILocalSymbol, List<IOperation>> assignedValues, HashSet<ILocalSymbol> addedTo)
+            {
+                this.assignedValues = assignedValues;
+                this.addedTo = addedTo;
+            }
+
+            public IReadOnlyList<string> Of(IOperation expression)
+            {
+                if (expression is null) { return Computed; }
+                if (expression.ConstantValue.HasValue) { return expression.ConstantValue.Value is string text ? new[] { text } : Computed; }
+
+                switch (expression)
+                {
+                    case IConversionOperation conversion:
+                        return Of(conversion.Operand);
+                    case IParenthesizedOperation parenthesized:
+                        return Of(parenthesized.Operand);
+                    case IConditionalOperation conditional:
+                        return OfAny(new[] { conditional.WhenTrue, conditional.WhenFalse });
+                    case ICoalesceOperation coalesce:
+                        return OfAny(new[] { coalesce.Value, coalesce.WhenNull });
+                    case ILocalReferenceOperation local:
+                        return OfLocal(local.Local);
+                    case IBinaryOperation binary when binary.OperatorKind == BinaryOperatorKind.Add:
+                        return Together(new[] { binary.LeftOperand, binary.RightOperand }, (start, end) => start + end);
+                    case IInterpolatedStringOperation interpolated:
+                        var parts = interpolated.Parts.Select(part => part is IInterpolationOperation hole
+                            ? (hole.FormatString is null && hole.Alignment is null ? hole.Expression : null)
+                            : ((IInterpolatedStringTextOperation)part).Text);
+                        return Together(parts, (start, end) => start + end);
+                    case IInvocationOperation call when IsPathJoin(call.TargetMethod):
+                        return Together(call.Arguments.SelectMany(argument => Elements(argument.Value)), Join);
+                    case IObjectCreationOperation creation:
+                        return Of(Argument(creation, "path", "fileName"));
+                    case IInvocationOperation call when IsFileObject(call.Type):
+                        return Of(Argument(call, "path") ?? call.Instance);
+                    default:
+                        return Computed;
+                }
+            }
+
+            private IReadOnlyList<string> OfLocal(ILocalSymbol local)
+            {
+                if (addedTo.Contains(local) || !assignedValues.TryGetValue(local, out var values) || !pending.Add(local)) { return Computed; }
+
+                var paths = OfAny(values);
+                pending.Remove(local);
+                return paths;
+            }
+
+            // Any one of the values: computed as soon as one of them is
+            private IReadOnlyList<string> OfAny(IEnumerable<IOperation> values)
+            {
+                var paths = new List<string>();
+                foreach (var value in values)
+                {
+                    var found = Of(value);
+                    if (found.Count == 0) { return Computed; }
+                    paths.AddRange(found);
+                }
+                return paths;
+            }
+
+            // The values one after the other: computed as soon as one of them is
+            private IReadOnlyList<string> Together(IEnumerable<IOperation> parts, Func<string, string, string> join)
+            {
+                var paths = new List<string> { "" };
+                foreach (var part in parts)
+                {
+                    var found = Of(part);
+                    if (found.Count == 0) { return Computed; }
+                    paths = paths.SelectMany(start => found.Select(end => join(start, end))).ToList();
+                }
+                return paths;
+            }
+
+            private static bool IsPathJoin(IMethodSymbol method)
+            {
+                return (method.Name == "Combine" || method.Name == "Join") && method.ContainingType.ToDisplayString() == "System.IO.Path";
+            }
+
+            // Combine and Join take many parts as one params array or collection
+            private static IEnumerable<IOperation> Elements(IOperation argument)
+            {
+                switch (argument)
+                {
+                    case IArrayCreationOperation array when array.Initializer != null: return array.Initializer.ElementValues;
+                    case ICollectionExpressionOperation collection: return collection.Elements;
+                    default: return new[] { argument };
+                }
+            }
+
+            // As Path.Combine does it: a part that starts at a root or a drive replaces what came before
+            private static string Join(string start, string end)
+            {
+                if (start.Length == 0 || end.StartsWith("/") || end.StartsWith("\\") || end.IndexOf(':') == 1) { return end; }
+                return start.EndsWith("/") || start.EndsWith("\\") ? start + end : start + "/" + end;
+            }
+
+            // What File, FileInfo and Directory give back for a path
+            private static bool IsFileObject(ITypeSymbol type)
+            {
+                return (type?.Name == "FileStream" || type?.Name == "StreamReader" || type?.Name == "StreamWriter" || type?.Name == "DirectoryInfo")
+                    && type.ContainingNamespace?.ToDisplayString() == "System.IO";
+            }
         }
 
         private static bool DerivesFromOrIs(ITypeSymbol type, INamedTypeSymbol baseType)
