@@ -102,8 +102,8 @@ namespace TestSmells.Compendium.GeneralFixture
         }
 
         /// <summary>
-        /// The methods that MSTest runs to set up the tests of the class, from each class of the hierarchy that has code (a base
-        /// class from another assembly has none to look at): the constructor without parameters, which the test object is made
+        /// The methods that MSTest runs to set up the tests of the class, from each class of the hierarchy that has code (see
+        /// <see cref="Fixture.HasCode"/>): the constructor without parameters, which the test object is made
         /// with, the [TestInitialize] methods, which run before each test, and the [ClassInitialize] methods, which run once before
         /// the tests (see <see cref="IsClassInitializeOf"/>). Constructors with parameters only count when one of these calls them
         /// (<c>: base(x)</c>). Field initializers are not setup: they often only hold shared values.
@@ -112,7 +112,7 @@ namespace TestSmells.Compendium.GeneralFixture
         {
             var classSymbol = fixture.Hierarchy[0];
             var setupMethods = new List<IMethodSymbol>();
-            foreach (var type in fixture.Hierarchy.Where(type => type.DeclaringSyntaxReferences.Length > 0))
+            foreach (var type in fixture.Hierarchy.Where(fixture.HasCode))
             {
                 setupMethods.AddRange(type.InstanceConstructors.Where(constructor => constructor.Parameters.Length == 0 && !constructor.IsImplicitlyDeclared));
                 setupMethods.AddRange(type.GetMembers().OfType<IMethodSymbol>().Where(method =>
@@ -213,8 +213,10 @@ namespace TestSmells.Compendium.GeneralFixture
                 for (var type = classSymbol; type != null; type = type.BaseType)
                 {
                     Hierarchy.Add(type);
-                    // Only a type with code can be followed into.
-                    if (type.DeclaringSyntaxReferences.Length > 0) { typesInSource.Add(type.OriginalDefinition); }
+                    if (type.DeclaringSyntaxReferences.Any(reference => compilation.ContainsSyntaxTree(reference.SyntaxTree)))
+                    {
+                        typesInSource.Add(type.OriginalDefinition);
+                    }
                     foreach (var field in type.GetMembers().OfType<IFieldSymbol>())
                     {
                         // Keeping the TestContext that MSTest hands over is not setting up a fixture.
@@ -230,6 +232,12 @@ namespace TestSmells.Compendium.GeneralFixture
             {
                 return type.Name == "TestContext" && type.ContainingNamespace?.ToDisplayString() == "Microsoft.VisualStudio.TestTools.UnitTesting";
             }
+
+            /// <summary>
+            /// True for a class of the hierarchy whose code can be read and followed into: it is in this compilation. A base class from
+            /// a DLL has no code, and the code of a base class in another project of the solution cannot be read from here.
+            /// </summary>
+            public bool HasCode(INamedTypeSymbol type) => typesInSource.Contains(type.OriginalDefinition);
 
             public bool IsMember(ISymbol symbol)
             {
@@ -260,7 +268,7 @@ namespace TestSmells.Compendium.GeneralFixture
 
             private bool CanFollow(IMethodSymbol method)
             {
-                return typesInSource.Contains(method.ContainingType.OriginalDefinition);
+                return HasCode(method.ContainingType);
             }
         }
 

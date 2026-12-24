@@ -86,5 +86,12 @@ namespace TestSmells.Test.IgnoredTest
             VerifyAsync(Smell, Source("DataTestMethod.cs"),
                 Diag(Smell, At(10, 10, 10, 16), "TestMethod1"),
                 Diag(Smell, At(18, 6, 18, 12), "TestMethod1"));
+
+        // An [Ignore] on a base class in another project of the solution is in a file that the diagnostic cannot point at, so it is not
+        // reported, like one in a DLL. The [Ignore] on the method is. (This used to crash the analyzer.)
+        [TestMethod]
+        public Task IgnoredBaseClassInAnotherProject() =>
+            VerifyWithLibraryAsync(Smell, Source("ClassWithABaseInALibrary.cs"), Source("BaseInALibrary.cs"),
+                Diag(Smell, At(8, 10, 8, 16), "IgnoredHere"));
     }
 }

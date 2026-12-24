@@ -213,5 +213,12 @@ namespace Corpus
         public Task FieldUsedByAHelperInTheBaseClassIsUsed() =>
             VerifyAsync(Smell, Source("InheritedHelper.cs"),
                 Diag(Smell, At(20, 13, 20, 27), "field_num2", "TestMethod1"));
+
+        // The base class is in another project of the solution: its code cannot be read, so what it sets up and uses is not seen. The
+        // setup of the test class itself is still analyzed. (This used to crash the analyzer.)
+        [TestMethod]
+        public Task BaseClassInAnotherProject() =>
+            VerifyWithLibraryAsync(Smell, Source("ClassWithABaseInALibrary.cs"), Source("BaseInALibrary.cs"),
+                Diag(Smell, At(14, 13, 14, 23), "unused", "TestMethod1"));
     }
 }

@@ -42,10 +42,10 @@ namespace TestSmells.Compendium.IgnoredTest
                 var method = (IMethodSymbol)context.Symbol;
                 if (!testMethods.IsTestMethod(method)) { return; }
 
-                ReportAttributes(context, method, IgnoreAttributes(ignoreAttr, method));
+                ReportAttributes(context, method, IgnoreAttributes(ignoreAttr, method, context.Compilation));
                 for (var baseType = method.ContainingType.BaseType; baseType != null; baseType = baseType.BaseType)
                 {
-                    ReportAttributes(context, method, IgnoreAttributes(ignoreAttr, baseType));
+                    ReportAttributes(context, method, IgnoreAttributes(ignoreAttr, baseType, context.Compilation));
                 }
             };
         }
@@ -59,7 +59,7 @@ namespace TestSmells.Compendium.IgnoredTest
             return (context) =>
             {
                 var type = (INamedTypeSymbol)context.Symbol;
-                var attributes = IgnoreAttributes(ignoreAttr, type).ToList();
+                var attributes = IgnoreAttributes(ignoreAttr, type, context.Compilation).ToList();
                 if (attributes.Count == 0) { return; }
 
                 for (var declaring = type; declaring != null; declaring = declaring.BaseType)
@@ -74,11 +74,13 @@ namespace TestSmells.Compendium.IgnoredTest
         }
 
         /// <summary>
-        /// The [Ignore] attributes on the symbol that are written in source (the one of a class from another assembly has no location).
+        /// The [Ignore] attributes on the symbol that can be reported: the ones written in this compilation. The one of a class from a
+        /// DLL has no location, and Roslyn does not allow a diagnostic in a file of another project of the solution.
         /// </summary>
-        private static IEnumerable<AttributeData> IgnoreAttributes(INamedTypeSymbol ignoreAttr, ISymbol symbol)
+        private static IEnumerable<AttributeData> IgnoreAttributes(INamedTypeSymbol ignoreAttr, ISymbol symbol, Compilation compilation)
         {
-            return symbol.GetAttributes().Where(attr => TestUtils.SymbolEquals(attr.AttributeClass, ignoreAttr) && attr.ApplicationSyntaxReference != null);
+            return symbol.GetAttributes().Where(attr => TestUtils.SymbolEquals(attr.AttributeClass, ignoreAttr)
+                && attr.ApplicationSyntaxReference != null && compilation.ContainsSyntaxTree(attr.ApplicationSyntaxReference.SyntaxTree));
         }
 
         private static void ReportAttributes(SymbolAnalysisContext context, IMethodSymbol method, IEnumerable<AttributeData> attributes)
