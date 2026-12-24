@@ -54,6 +54,21 @@ namespace TestSmells.Test.MagicNumber
             VerifyFixAsync<MagicNumberCodeFix>(Smell, FixSource("NamedArgument.cs"), FixSource("NamedArgumentFixed.cs"),
                 Diag(Smell, At(12, 50, 12, 51), "AreEqual", "1"));
 
+        // The constant is named after what the number is compared with (the other argument, the other side, the property of a
+        // pattern), without a leading "Get", "actual" or "_"; after the parameter alone when there is no such name (CR-20).
+        [TestMethod]
+        public Task CodefixNames() =>
+            VerifyFixAsync<MagicNumberCodeFix>(Smell, FixSource("Names.cs"), FixSource("NamesFixed.cs"),
+                Diag(Smell, At(13, 29, 13, 30), "AreEqual", "3"),
+                Diag(Smell, At(14, 29, 14, 30), "AreEqual", "2"),
+                Diag(Smell, At(15, 29, 15, 30), "AreEqual", "3"),
+                Diag(Smell, At(16, 32, 16, 33), "AreNotEqual", "7"),
+                Diag(Smell, At(17, 46, 17, 47), "IsTrue", "4"),
+                Diag(Smell, At(18, 47, 18, 48), "IsTrue", "5"),
+                Diag(Smell, At(19, 29, 19, 30), "AreEqual", "8"),
+                Diag(Smell, At(19, 32, 19, 33), "AreEqual", "9"),
+                Diag(Smell, At(20, 29, 20, 30), "AreEqual", "6"));
+
         // Each number of a condition gets its own constant, with a name that the method does not use yet, also with "fix all".
         [TestMethod]
         public Task CodefixConditions() =>

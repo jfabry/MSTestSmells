@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 
 namespace TestSmells.Compendium.MagicNumber
@@ -15,10 +16,7 @@ namespace TestSmells.Compendium.MagicNumber
     {
         public const string DiagnosticId = "MagicNumber";
 
-        /// <summary>
-        /// The diagnostic property with the name that the code fix gives to the constant: the name of the parameter that the number
-        /// is passed as, or "expected" for a number in a condition.
-        /// </summary>
+        /// <summary>The diagnostic property with the name that the code fix proposes for the constant (see ConstantName).</summary>
         public const string ConstantNameProperty = "ConstantName";
 
 
@@ -68,9 +66,9 @@ namespace TestSmells.Compendium.MagicNumber
                     var parameterName = argument.Parameter?.Name;
                     if (parameterName == ConditionParameterName)
                     {
-                        foreach (var number in ComparedNumbers(argument.Value))
+                        foreach (var (number, comparedWith) in ComparedNumbers(argument.Value, null))
                         {
-                            Report(context, targetMethod, number.Syntax, "expected");
+                            Report(context, targetMethod, number.Syntax, ConstantName("expected", comparedWith));
                         }
                     }
                     else if (CheckedParameterNames.Contains(parameterName) && IsMagicNumber(argument.Value))
@@ -79,7 +77,7 @@ namespace TestSmells.Compendium.MagicNumber
                         var argumentSyntax = argument.Syntax.AncestorsAndSelf().OfType<ArgumentSyntax>().FirstOrDefault();
                         if (argumentSyntax is null) { continue; }
 
-                        Report(context, targetMethod, argumentSyntax.Expression, parameterName);
+                        Report(context, targetMethod, argumentSyntax.Expression, ConstantName(parameterName, OtherSide(invocation, parameterName)));
                     }
                 }
             };
@@ -94,53 +92,106 @@ namespace TestSmells.Compendium.MagicNumber
         }
 
         /// <summary>
-        /// The numbers written out that a condition, or a part of it, compares something with: the sides of a comparison (also
-        /// <c>is</c> with a pattern) and what is given to a method called Equals or Contains. Comparisons that are combined or negated
-        /// are looked through. A number that only takes part in a calculation, or that is an index or the input of another method, is
-        /// not one of them.
+        /// What AreEqual and AreNotEqual compare the argument of a parameter with: the argument on the other side. Null for any other
+        /// parameter, such as a delta.
         /// </summary>
-        private static IEnumerable<IOperation> ComparedNumbers(IOperation operation)
+        private static IOperation OtherSide(IInvocationOperation invocation, string parameterName)
         {
-            return IsMagicNumber(operation) ? new[] { operation } : ComparedValues(operation).SelectMany(ComparedNumbers);
+            var isExpected = parameterName == "expected" || parameterName == "notExpected";
+            if (!isExpected && parameterName != "actual") { return null; }
+
+            return invocation.Arguments.FirstOrDefault(argument => isExpected
+                ? argument.Parameter?.Name == "actual"
+                : argument.Parameter?.Name == "expected" || argument.Parameter?.Name == "notExpected")?.Value;
         }
 
-        /// <summary>The parts of an operation in which ComparedNumbers goes on looking.</summary>
-        private static IEnumerable<IOperation> ComparedValues(IOperation operation)
+        /// <summary>
+        /// The name proposed for the constant: the prefix (what the number is to the assertion, such as "expected") followed by the
+        /// name of what the number is compared with (<c>expectedTotal</c> for <c>cart.Total()</c>), or the prefix alone when there is
+        /// no such name. Of a name, a leading "Get", "actual" or "expected" and a trailing "Async" are left out.
+        /// </summary>
+        private static string ConstantName(string prefix, IOperation comparedWith)
+        {
+            var name = (LastName(comparedWith?.Syntax) ?? "").TrimStart('_');
+            name = Regex.Replace(name, @"^[Gg]et(?=\p{Lu})|Async$", "");
+            name = Regex.Replace(name, @"^([Aa]ctual|[Ee]xpected)(?!\p{Ll})", "").TrimStart('_');
+            return name.Length == 0 ? prefix : prefix + char.ToUpperInvariant(name[0]) + name.Substring(1);
+        }
+
+        /// <summary>The last name in an expression, such as Total in <c>cart.Total()</c>, or null if it has none.</summary>
+        private static string LastName(SyntaxNode node)
+        {
+            switch (node)
+            {
+                case SimpleNameSyntax name: return name.Identifier.ValueText;
+                case MemberAccessExpressionSyntax access: return LastName(access.Name);
+                case MemberBindingExpressionSyntax binding: return LastName(binding.Name);
+                case ConditionalAccessExpressionSyntax conditional: return LastName(conditional.WhenNotNull);
+                case InvocationExpressionSyntax call: return LastName(call.Expression);
+                case ElementAccessExpressionSyntax element: return LastName(element.Expression);
+                case CastExpressionSyntax cast: return LastName(cast.Expression);
+                case ParenthesizedExpressionSyntax parenthesized: return LastName(parenthesized.Expression);
+                case AwaitExpressionSyntax awaited: return LastName(awaited.Expression);
+                case PostfixUnaryExpressionSyntax postfix: return LastName(postfix.Operand);
+                default: return null;
+            }
+        }
+
+        /// <summary>
+        /// The numbers written out that a condition, or a part of it, compares something with, each with what it is compared with
+        /// (null if that is not one expression). Compared are the sides of a comparison (also <c>is</c> with a pattern) and what is
+        /// given to a method called Equals or Contains. Comparisons that are combined or negated are looked through. A number that
+        /// only takes part in a calculation, or that is an index or the input of another method, is not one of them.
+        /// </summary>
+        private static IEnumerable<(IOperation Number, IOperation ComparedWith)> ComparedNumbers(IOperation operation, IOperation comparedWith)
+        {
+            return IsMagicNumber(operation)
+                ? new[] { (operation, comparedWith) }
+                : ComparedValues(operation, comparedWith).SelectMany(part => ComparedNumbers(part.Value, part.ComparedWith));
+        }
+
+        /// <summary>
+        /// The parts of an operation in which ComparedNumbers goes on looking, each with what it is compared with: given for the
+        /// operation as a whole, or found in it.
+        /// </summary>
+        private static IEnumerable<(IOperation Value, IOperation ComparedWith)> ComparedValues(IOperation operation, IOperation comparedWith)
         {
             switch (operation)
             {
                 case IConversionOperation conversion:
-                    return new[] { conversion.Operand };
+                    return new[] { (conversion.Operand, comparedWith) };
                 case IUnaryOperation unary when unary.OperatorKind == UnaryOperatorKind.Not:
-                    return new[] { unary.Operand };
+                    return new[] { (unary.Operand, (IOperation)null) };
                 case IBinaryOperation binary when IsComparisonOrLogic(binary):
-                    return new[] { binary.LeftOperand, binary.RightOperand };
+                    // For && and the like the other side is not something to take a name from, and neither has a number as a side
+                    return new[] { (binary.LeftOperand, binary.RightOperand), (binary.RightOperand, binary.LeftOperand) };
                 case IConditionalOperation conditional:
-                    return new[] { conditional.Condition, conditional.WhenTrue, conditional.WhenFalse };
+                    return new[] { (conditional.Condition, null), (conditional.WhenTrue, comparedWith), (conditional.WhenFalse, comparedWith) };
                 case ICoalesceOperation coalesce:
-                    return new[] { coalesce.Value, coalesce.WhenNull };
+                    return new[] { (coalesce.Value, comparedWith), (coalesce.WhenNull, comparedWith) };
                 case IIsPatternOperation isPattern:
-                    return new[] { isPattern.Value, isPattern.Pattern };
+                    return new[] { (isPattern.Value, null), ((IOperation)isPattern.Pattern, isPattern.Value) };
                 case IConstantPatternOperation constantPattern:
-                    return new[] { constantPattern.Value };
+                    return new[] { (constantPattern.Value, comparedWith) };
                 case IRelationalPatternOperation relationalPattern:
-                    return new[] { relationalPattern.Value };
+                    return new[] { (relationalPattern.Value, comparedWith) };
                 case INegatedPatternOperation negatedPattern:
-                    return new[] { negatedPattern.Pattern };
+                    return new[] { ((IOperation)negatedPattern.Pattern, comparedWith) };
                 case IBinaryPatternOperation binaryPattern:
-                    return new[] { binaryPattern.LeftPattern, binaryPattern.RightPattern };
+                    return new[] { ((IOperation)binaryPattern.LeftPattern, comparedWith), (binaryPattern.RightPattern, comparedWith) };
                 case IRecursivePatternOperation recursivePattern:
-                    return recursivePattern.PropertySubpatterns.Select(subpattern => (IOperation)subpattern.Pattern).Concat(recursivePattern.DeconstructionSubpatterns);
+                    return recursivePattern.PropertySubpatterns.Select(subpattern => ((IOperation)subpattern.Pattern, subpattern.Member))
+                        .Concat(recursivePattern.DeconstructionSubpatterns.Select(pattern => ((IOperation)pattern, (IOperation)null)));
                 case IInvocationOperation call when call.TargetMethod.Name == "Equals":
-                    var values = call.Arguments.Select(argument => argument.Value);
-                    return call.Instance is null ? values : values.Concat(new[] { call.Instance });
+                    var values = call.Arguments.Select(argument => argument.Value).ToList();
+                    if (call.Instance != null) { values.Add(call.Instance); }
+                    return values.Select(value => (value, values.FirstOrDefault(other => other != value)));
                 case IInvocationOperation call when call.TargetMethod.Name == "Contains":
-                    return call.Arguments.Select(argument => argument.Value);
+                    return call.Arguments.Select(argument => (argument.Value, (IOperation)null));
                 default:
-                    return Enumerable.Empty<IOperation>();
+                    return Enumerable.Empty<(IOperation, IOperation)>();
             }
         }
-
         private static bool IsComparisonOrLogic(IBinaryOperation binary)
         {
             switch (binary.OperatorKind)

@@ -9,12 +9,12 @@ namespace Corpus
         public void TestMethod()
         {
             int a = 5;
-            int expected = a;
-            const int expected1 = 1;
-            const int expected2 = 10;
-            Assert.IsTrue(a > expected1 && a < expected2);
-            const int expected3 = 7;
-            Assert.IsFalse(a.Equals(expected3));
+            int expectedA = a;
+            const int expectedA1 = 1;
+            const int expectedA2 = 10;
+            Assert.IsTrue(a > expectedA1 && a < expectedA2);
+            const int expectedA3 = 7;
+            Assert.IsFalse(a.Equals(expectedA3));
         }
     }
 }

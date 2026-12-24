@@ -192,7 +192,7 @@ added back explicitly.
 dotnet build TestSmells/TestSmells.Test/TestSmells.Test.csproj     # analyzers + code fixes + tests (verified: 0 errors)
 dotnet build TestSmells.Console/TestSmells.Console.csproj          # CLI (verified: 0 errors)
 dotnet build TestSmells/TestSmells.TestCorpus/TestSmells.TestCorpus.csproj   # checks that every corpus file compiles (verified: 0 warnings, 0 errors); its tests are not meant to pass (158 of 521 fail on purpose; the ones touching a hard-coded path are ignored, see Test architecture)
-dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj     # all 507 tests pass, ~25 s
+dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj     # all 508 tests pass, ~25 s
 dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj --filter "TestCategory!=KnownBug"   # leaves out the tests that document an unfixed bug (there are none at the moment, see Test architecture)
 dotnet test  TestSmells/TestSmells.Test/TestSmells.Test.csproj --filter "FullyQualifiedName~EagerTest"
 dotnet run --project TestSmells.Console -- -s <path\to\solution.sln> -o out.csv -m methods.csv
@@ -354,7 +354,9 @@ nuget.org source still applies).
   minus in its syntax). **In a condition** (`ComparedNumbers`) "compares with" means a side of `==`, `!=`, `<`, `<=`, `>`, `>=`, a constant or relational pattern (also in a property pattern), or what is given to a method
   called `Equals` or `Contains`; `!`, `&&`, `||`, the boolean `&`/`|`/`^`, `?:` and `??` are looked through. A number that is calculated with (`x == y + 1`), an index or the input of another call is not, as in an argument of
   `AreEqual`; tuple comparisons are not looked into. The report is on the **expression** (for an argument without its name: `expected: 5` gives `5`), and that text is the message argument. The diagnostic property
-  `ConstantName` tells the code fix what to call the constant: the parameter name, or `expected` for a number in a condition. The fix declares it before the closest statement that is in a block or switch section (none is
+  `ConstantName` tells the code fix what to call the constant (the maintainer's choice, CR-20): a prefix (the parameter name,
+  or `expected` for a number in a condition) followed by the last name of what the number is compared with (`cart.Total()` gives `expectedTotal`; the other argument of `AreEqual`/`AreNotEqual`, the other side of a
+  comparison or `Equals`, the value or property of a pattern), leaving out a leading `_`, `Get`, `actual` or `expected` and a trailing `Async`. The prefix alone when there is no such name, and always for `delta`, `element` and `Contains`. The fix declares it before the closest statement that is in a block or switch section (none is
   offered in an expression-bodied method), replaces only the number, and takes `expected1`, `expected2`, ... when the method already uses the name (any identifier but the names of named arguments). It has its own
   `FixAllProvider` that fixes a document at once, so two constants never get the same name. Other assertions (`AreSame`) are not checked; the README says so.
 - MysteryGuest analyzes a test method as a whole, and also the `[TestInitialize]`/`[ClassInitialize]` methods of a test class (a read in the setup is a Mystery Guest for all the tests; the diagnostic is in the setup method and names it). A setup method is found by the attribute on the method itself, like a test method: MSTest 3.1.1 runs an override only when it has `[TestInitialize]` itself

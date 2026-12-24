@@ -9,8 +9,8 @@ namespace Corpus
         public void TestMethod()
         {
             int b = 10;
-            const int expected = 5 * 2;
-            Assert.AreEqual(expected, b);
+            const int expectedB = 5 * 2;
+            Assert.AreEqual(expectedB, b);
         }
     }
 }

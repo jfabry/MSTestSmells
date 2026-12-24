@@ -38,7 +38,7 @@ The analyzers target the MSTest 3.x assertion API (`Microsoft.VisualStudio.TestT
 | Eager Test             | Extract the test into multiple tests, one per assertion. You may want to merge the ones that check the same method.   |
 | Empty Test             | Add NotImplementedException (as the first statement of the test), so that the test fails until it is written.   |
 | Ignored Test           | Remove \[Ignore\] attribute.                                               |
-| Magic Number Test      | Extract local constant.                          |
+| Magic Number Test      | Extract local constant, named after what the number is compared with (`expectedTotal` for `cart.Total()`). |
 | Redundant Assertion    | Remove redundant assertion (when it is a statement of a block, not the body of an `if` or a loop).      |
 | Obvious Fail           | Replace assertion with Assert.Fail(), keeping its message and the comments around it.          |
 
